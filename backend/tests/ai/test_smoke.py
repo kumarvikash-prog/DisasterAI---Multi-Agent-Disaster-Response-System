@@ -2,7 +2,7 @@
 
 These tests verify:
   - AnalysisOutput schema rejects invalid enum values.
-  - AnalysisOutput schema rejects resource counts outside 0–10.
+  - AnalysisOutput schema clamps resource counts above MAX_UNITS_PER_TYPE to 10 (D14).
 """
 
 from __future__ import annotations
@@ -28,22 +28,21 @@ def test_analysis_output_rejects_unknown_hazard() -> None:
         )
 
 
-def test_analysis_output_rejects_count_above_max() -> None:
-    from pydantic import ValidationError
-
+def test_analysis_output_count_above_max_is_clamped_to_ten() -> None:
+    """A count of 11 is silently clamped to 10 — not rejected (D14)."""
     from app.modules.ai.schemas import AnalysisOutput, ResourceCounts
     from app.shared.enums import HazardType, Urgency
 
-    with pytest.raises(ValidationError):
-        AnalysisOutput(
-            hazard_types=[HazardType.FLOOD],
-            urgency=Urgency.MEDIUM,
-            risk_flags=[],
-            required_resources=ResourceCounts(
-                ambulance=11,  # exceeds max of 10
-                fire_truck=0,
-                rescue_team=0,
-                medical_team=0,
-            ),
-            summary="Count above max should be rejected.",
-        )
+    output = AnalysisOutput(
+        hazard_types=[HazardType.FLOOD],
+        urgency=Urgency.MEDIUM,
+        risk_flags=[],
+        required_resources=ResourceCounts(
+            ambulance=11,  # exceeds max — should become 10
+            fire_truck=0,
+            rescue_team=0,
+            medical_team=0,
+        ),
+        summary="Count above max should be clamped to 10.",
+    )
+    assert output.required_resources.ambulance == 10, "11 should be clamped to 10"

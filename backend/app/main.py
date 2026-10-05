@@ -6,6 +6,7 @@ Creates and configures the FastAPI app instance:
   - Exception handlers (AppError, validation, CSRF, 500 catch-all)
   - API router mounted at /api/v1
   - Health endpoints
+  - Spike router (only when FEATURE_SPIKE=true; removed after Phase 0)
 """
 
 from __future__ import annotations
@@ -48,6 +49,11 @@ def create_app() -> FastAPI:
     Separating creation from the module-level scope allows importing the factory
     in tests without side effects.
     """
+    # Docs are served only outside production (A6 / §3.4)
+    _docs_url = "/api/v1/docs" if settings.docs_enabled else None
+    _redoc_url = "/api/v1/redoc" if settings.docs_enabled else None
+    _openapi_url = "/api/v1/openapi.json"  # always available for gen:api
+
     app = FastAPI(
         title="DisasterAI",
         description=(
@@ -56,9 +62,9 @@ def create_app() -> FastAPI:
             "authority reviews and dispatches."
         ),
         version="0.0.1",
-        docs_url="/api/v1/docs",
-        redoc_url="/api/v1/redoc",
-        openapi_url="/api/v1/openapi.json",
+        docs_url=_docs_url,
+        redoc_url=_redoc_url,
+        openapi_url=_openapi_url,
         lifespan=_lifespan,
     )
 
@@ -73,6 +79,12 @@ def create_app() -> FastAPI:
 
     # ── API router ────────────────────────────────────────────────────────────
     app.include_router(api_router, prefix="/api/v1")
+
+    # ── Spike router (Phase 0 only; delete after §11.8) ──────────────────────
+    if settings.FEATURE_SPIKE:
+        from app.modules.spike import spike_router  # noqa: PLC0415
+
+        app.include_router(spike_router, prefix="/api/v1")
 
     return app
 

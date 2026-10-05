@@ -96,6 +96,11 @@ uvicorn app.main:app --reload --port 8000
 npm run dev:api
 ```
 
+> **⚠️ Always activate the venv first.**
+> All backend commands (`pytest`, `ruff`, `mypy`, `alembic`, `uvicorn`) must be run
+> inside `backend/.venv`. Either `source backend/.venv/bin/activate` or prefix each
+> command with `backend/.venv/bin/<tool>`. The root npm scripts do this automatically.
+
 Health check: `GET http://localhost:8000/api/v1/health`
 
 ---

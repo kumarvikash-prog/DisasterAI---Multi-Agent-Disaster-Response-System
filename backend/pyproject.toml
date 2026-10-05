@@ -137,3 +137,60 @@ source_modules = [
     "app.modules.hospitals.router",
 ]
 forbidden_modules = ["sqlalchemy.orm.session"]
+
+[[tool.importlinter.contracts]]
+name = "routers must not import repositories or models"
+type = "forbidden"
+source_modules = [
+    "app.modules.auth.router",
+    "app.modules.incidents.router",
+    "app.modules.resources.router",
+    "app.modules.hospitals.router",
+]
+forbidden_modules = [
+    "app.modules.users.repository",
+    "app.modules.users.models",
+    "app.modules.incidents.repository",
+    "app.modules.incidents.models",
+    "app.modules.resources.repository",
+    "app.modules.resources.models",
+    "app.modules.hospitals.repository",
+    "app.modules.hospitals.models",
+    "app.modules.audit.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "ai must not import models"
+type = "forbidden"
+source_modules = ["app.modules.ai"]
+forbidden_modules = [
+    "app.modules.users.models",
+    "app.modules.incidents.models",
+    "app.modules.resources.models",
+    "app.modules.hospitals.models",
+    "app.modules.audit.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "modules must not cross-import each other repositories or models (workflow excepted)"
+type = "forbidden"
+source_modules = [
+    "app.modules.incidents",
+    "app.modules.resources",
+    "app.modules.hospitals",
+    "app.modules.auth",
+    "app.modules.users",
+    "app.modules.audit",
+]
+forbidden_modules = [
+    "app.modules.incidents.repository",
+    "app.modules.incidents.models",
+    "app.modules.resources.repository",
+    "app.modules.resources.models",
+    "app.modules.hospitals.repository",
+    "app.modules.hospitals.models",
+    "app.modules.auth.repository",
+    "app.modules.users.repository",
+    "app.modules.users.models",
+    "app.modules.audit.repository",
+]

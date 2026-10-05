@@ -1,4 +1,4 @@
-"""Triage rules — weights, thresholds, and sanity floors.
+"""Triage rules — weights, thresholds, floors, and fallback table.
 
 All magic numbers live here. Changing a number → re-run the golden-example tests.
 This module is imported by priority.py, allocation.py, and the test suite.
@@ -25,8 +25,8 @@ HAZARD_WEIGHTS: dict[HazardType, float] = {
     HazardType.OTHER: 0.40,
 }
 
-# Bonus per additional hazard type (added to the max single-hazard weight)
-HAZARD_MULTI_BONUS: float = 0.05  # identical to RISK_FLAG_STEP for simplicity
+# Bonus per additional hazard type (added to the highest single-hazard weight, capped at 1.0)
+HAZARD_MULTI_BONUS: float = 0.05
 
 # ── Urgency weights ───────────────────────────────────────────────────────────
 URGENCY_WEIGHTS: dict[Urgency, float] = {
@@ -52,29 +52,24 @@ LEVEL_THRESHOLDS: dict[PriorityLevel, int] = {
 }
 
 # ── Allocation ────────────────────────────────────────────────────────────────
-MAX_UNITS_PER_TYPE: int = 10  # clamp LLM-suggested counts
-DEFAULT_SPEED_KMH: float = 60.0  # assumed average speed for ETA calculation
+MAX_UNITS_PER_TYPE: int = 10  # hard clamp applied to LLM-suggested counts
+DEFAULT_SPEED_KMH: float = 40.0  # assumed average speed for ETA calculation (§7.4)
 MIN_ETA_MINUTES: int = 1  # minimum ETA even for on-site resources
 
-# ── Sanity floors — applied after LLM output is clamped ─────────────────────
-# Format: {HazardType | RiskFlag: {ResourceType: min_count}}
-# These are checked in order; a hazard type overrides a risk flag if both apply.
+# ── Sanity FLOORS — applied to LLM output AFTER clamping ─────────────────────
+# These ensure the LLM never produces a structurally nonsensical plan.
+# Triggers on hazard type or risk flag; minimum count is the floor, never reduces.
+# Format: list of (trigger, {ResourceType: min_count})
 SANITY_FLOORS: list[tuple[HazardType | RiskFlag, dict[ResourceType, int]]] = [
     (HazardType.FIRE, {ResourceType.FIRE_TRUCK: 1}),
-    (HazardType.BUILDING_COLLAPSE, {ResourceType.RESCUE_TEAM: 1, ResourceType.AMBULANCE: 1}),
-    (
-        HazardType.EARTHQUAKE,
-        {
-            ResourceType.RESCUE_TEAM: 1,
-            ResourceType.AMBULANCE: 1,
-            ResourceType.MEDICAL_TEAM: 1,
-        },
-    ),
+    (HazardType.EARTHQUAKE, {ResourceType.RESCUE_TEAM: 1}),
     (RiskFlag.TRAPPED_PEOPLE, {ResourceType.RESCUE_TEAM: 1}),
+    (HazardType.BUILDING_COLLAPSE, {ResourceType.RESCUE_TEAM: 1}),
     (RiskFlag.INJURIES, {ResourceType.AMBULANCE: 1}),
 ]
 
-# ── Fallback resource table — used when AI analysis failed ────────────────────
+# ── FALLBACK resource table — used ONLY when AI analysis failed ───────────────
+# The authority sets hazards manually; this provides a sane starting counts dict.
 FALLBACK_RESOURCES: dict[HazardType, dict[ResourceType, int]] = {
     HazardType.FIRE: {ResourceType.FIRE_TRUCK: 1},
     HazardType.BUILDING_COLLAPSE: {ResourceType.RESCUE_TEAM: 1, ResourceType.AMBULANCE: 1},
@@ -88,3 +83,31 @@ FALLBACK_RESOURCES: dict[HazardType, dict[ResourceType, int]] = {
     HazardType.ROAD_ACCIDENT: {ResourceType.AMBULANCE: 1},
     HazardType.OTHER: {},
 }
+
+
+def clamp_counts(counts: dict[ResourceType, int]) -> dict[ResourceType, int]:
+    """Clamp every count to 0 … MAX_UNITS_PER_TYPE.
+
+    Any count above the max is silently reduced; negative counts become 0.
+    This is applied to LLM output before floors are checked.
+    """
+    return {rt: max(0, min(MAX_UNITS_PER_TYPE, v)) for rt, v in counts.items()}
+
+
+def apply_floors(
+    counts: dict[ResourceType, int],
+    hazard_types: list[HazardType],
+    risk_flags: list[RiskFlag],
+) -> dict[ResourceType, int]:
+    """Apply SANITY_FLOORS to counts — never reduces, only raises to the floor.
+
+    Each floor entry is checked in order; if its trigger (hazard or risk flag)
+    is present, every resource type in its dict is raised to at least the floor value.
+    """
+    result = dict(counts)
+    active_triggers: set[HazardType | RiskFlag] = set(hazard_types) | set(risk_flags)
+    for trigger, floors in SANITY_FLOORS:
+        if trigger in active_triggers:
+            for rt, min_count in floors.items():
+                result[rt] = max(result.get(rt, 0), min_count)
+    return result

@@ -4,13 +4,19 @@ Tests:
   1. GET /api/v1/health returns 200 WITHOUT opening a database session.
   2. Unknown API route returns the standard error envelope.
   3. POST without X-Requested-With: fetch returns 403 CSRF_HEADER_MISSING.
+  4. B7: A background task attached to a response runs after the response when
+     BaseHTTPMiddleware is in use (known failure mode in some Starlette versions).
 """
 
 from __future__ import annotations
 
+import threading
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from starlette.background import BackgroundTask
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 
 def test_health_returns_200(client: TestClient) -> None:
@@ -38,8 +44,6 @@ def test_unknown_route_returns_standard_error_envelope(client: TestClient) -> No
     response = client.get("/api/v1/this-route-does-not-exist")
     assert response.status_code == 404
     body = response.json()
-    # FastAPI returns {"detail": "Not Found"} by default; ours wraps it in "error"
-    # The unhandled exception handler catches and wraps it
     assert "detail" in body or "error" in body  # accept either until we wire a 404 handler
 
 
@@ -67,3 +71,37 @@ def test_request_id_header_present(client: TestClient) -> None:
     """Every response must include the X-Request-ID header."""
     response = client.get("/api/v1/health")
     assert "x-request-id" in response.headers
+
+
+def test_background_task_runs_through_base_http_middleware() -> None:
+    """B7: BackgroundTasks must complete after the response when BaseHTTPMiddleware is used.
+
+    BaseHTTPMiddleware has a known issue in some Starlette versions where background
+    tasks are swallowed. This test proves our current setup is unaffected.
+    """
+    from app.main import create_app
+
+    completed: list[str] = []
+    lock = threading.Lock()
+
+    test_app = create_app()
+
+    # All types used in the route signature must be importable at module scope
+    # (they are — Request and JSONResponse are imported at the top of this file).
+    @test_app.get("/api/v1/_test/bg")
+    def _endpoint_with_background(request: Request) -> JSONResponse:
+        def _task() -> None:
+            with lock:
+                completed.append("done")
+
+        return JSONResponse({"status": "scheduled"}, background=BackgroundTask(_task))
+
+    with TestClient(test_app) as c:
+        response = c.get("/api/v1/_test/bg")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "scheduled"
+    assert completed == ["done"], (
+        "BackgroundTask did not run — BaseHTTPMiddleware may be swallowing background tasks. "
+        "Rewrite as a pure ASGI middleware if this assertion fails."
+    )

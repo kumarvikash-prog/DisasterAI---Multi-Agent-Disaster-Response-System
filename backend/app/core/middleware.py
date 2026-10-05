@@ -2,7 +2,8 @@
 
 All error responses are returned directly from the middleware dispatch method.
 Do NOT raise exceptions from BaseHTTPMiddleware — Starlette wraps them in an
-ExceptionGroup which prevents app-level handlers from catching them."""
+ExceptionGroup which prevents app-level handlers from catching them.
+"""
 
 from __future__ import annotations
 
@@ -30,43 +31,62 @@ _SECURITY_HEADERS = {
 }
 
 
+def _body_too_large_response(request_id: str) -> JSONResponse:
+    """Build a 413 JSON response with security headers already attached."""
+    resp = JSONResponse(
+        status_code=413,
+        content={
+            "error": {
+                "code": "BODY_TOO_LARGE",
+                "message": (f"Request body must not exceed {settings.MAX_BODY_SIZE_BYTES} bytes."),
+                "details": {},
+                "request_id": request_id,
+            }
+        },
+    )
+    resp.headers["X-Request-ID"] = request_id
+    for h, v in _SECURITY_HEADERS.items():
+        resp.headers[h] = v
+    return resp
+
+
 class RequestContextMiddleware(BaseHTTPMiddleware):
     """Attach a request-id to every request and log the completed request.
 
     Request lifecycle:
       1. Generate / accept ``X-Request-ID``.
       2. Store it on ``request.state.request_id``.
-      3. Check body size (reject > ``MAX_BODY_SIZE_BYTES`` immediately).
-      4. Check CSRF header on non-GET requests.
-      5. Process the request.
-      6. Attach security headers and ``X-Request-ID`` to the response.
-      7. Emit a structured access log.
+      3. Fast-reject via Content-Length header when present.
+      4. Stream body chunks and count bytes — catches chunked uploads without
+         a Content-Length header; returns 413 as soon as the limit is exceeded.
+      5. Check CSRF header on non-GET requests.
+      6. Process the request.
+      7. Attach security headers and ``X-Request-ID`` to the response.
+      8. Emit a structured access log.
     """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = request_id
 
-        # Body size guard — reject before reading the body
+        # Fast path: reject before reading any bytes if Content-Length is already over limit
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > settings.MAX_BODY_SIZE_BYTES:
-            err_response = JSONResponse(
-                status_code=413,
-                content={
-                    "error": {
-                        "code": "BODY_TOO_LARGE",
-                        "message": (
-                            f"Request body must not exceed {settings.MAX_BODY_SIZE_BYTES} bytes."
-                        ),
-                        "details": {},
-                        "request_id": request_id,
-                    }
-                },
-            )
-            self._add_headers(err_response, request_id)
-            return err_response
+            return _body_too_large_response(request_id)
 
-        # CSRF header check on non-GET requests — return 403 directly
+        # Slow path: count bytes while streaming so chunked uploads are also caught
+        body_bytes = 0
+        chunks: list[bytes] = []
+        async for chunk in request.stream():
+            body_bytes += len(chunk)
+            if body_bytes > settings.MAX_BODY_SIZE_BYTES:
+                return _body_too_large_response(request_id)
+            chunks.append(chunk)
+
+        # Reconstruct the body in Starlette's internal cache so route handlers can read it
+        request._body = b"".join(chunks)  # noqa: SLF001
+
+        # CSRF header check on state-changing methods — return 403 directly
         if request.method in _CSRF_ENFORCED_METHODS:
             if request.headers.get("X-Requested-With") != "fetch":
                 resp = JSONResponse(

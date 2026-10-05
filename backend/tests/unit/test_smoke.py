@@ -2,10 +2,14 @@
 
 Tests:
   - Configuration validation (JWT_SECRET length in production).
-  - Priority scoring golden examples from §7.2.
+  - DATABASE_URL psycopg dialect validator and postgresql:// auto-rewrite (A4).
+  - Priority scoring golden examples from §7.2 with exact scores (D10f).
+  - Priority boundary tests at 24/25, 49/50, 74/75 (D10f).
   - Haversine distance sanity checks.
   - State machine legal and illegal transitions.
-  - AI AnalysisOutput schema validation.
+  - AI AnalysisOutput schema validation including count clamping (D14).
+  - clamp_counts() and apply_floors() from rules.py (D12).
+  - Alembic single-head check (D17).
 """
 
 from __future__ import annotations
@@ -46,11 +50,34 @@ def test_config_production_rejects_short_jwt_secret() -> None:
         )
 
 
+def test_config_database_url_rewrite_postgresql_to_psycopg() -> None:
+    """A plain 'postgresql://' URL must be auto-rewritten to 'postgresql+psycopg://'."""
+    import app.core.config as cfg
+
+    settings = cfg.Settings(
+        DATABASE_URL="postgresql://localhost/mydb",
+        JWT_SECRET="dev-secret-change-me-in-production-must-be-32-chars",
+    )
+    assert settings.DATABASE_URL == "postgresql+psycopg://localhost/mydb"
+
+
+def test_config_database_url_psycopg_passed_through() -> None:
+    """A correct 'postgresql+psycopg://' URL must pass through unchanged."""
+    import app.core.config as cfg
+
+    url = "postgresql+psycopg://localhost/mydb"
+    settings = cfg.Settings(
+        DATABASE_URL=url,
+        JWT_SECRET="dev-secret-change-me-in-production-must-be-32-chars",
+    )
+    assert settings.DATABASE_URL == url
+
+
 # ── Priority scoring ──────────────────────────────────────────────────────────
 
 
-def test_priority_score_collapse_critical() -> None:
-    """Building collapse + 15 trapped + CRITICAL urgency ≈ 81 → CRITICAL (§7.2 golden example)."""
+def test_priority_score_collapse_critical_exact() -> None:
+    """Building collapse + 15 people + CRITICAL + two risk flags = 81 (§7.2 golden example)."""
     from app.modules.triage.priority import compute_priority_score, score_to_level
     from app.shared.enums import HazardType, PriorityLevel, RiskFlag, Urgency
 
@@ -60,12 +87,12 @@ def test_priority_score_collapse_critical() -> None:
         urgency=Urgency.CRITICAL,
         risk_flags=[RiskFlag.TRAPPED_PEOPLE, RiskFlag.INJURIES],
     )
-    assert score >= 75  # noqa: PLR2004
+    assert score == 81, f"expected 81, got {score}"
     assert score_to_level(score) == PriorityLevel.CRITICAL
 
 
-def test_priority_score_small_fire_medium() -> None:
-    """Small fire, no people, LOW urgency → MEDIUM (§7.2 golden example)."""
+def test_priority_score_small_fire_low_urgency_exact() -> None:
+    """Small fire, no people, LOW urgency = 36 → MEDIUM (§7.2 golden example)."""
     from app.modules.triage.priority import compute_priority_score, score_to_level
     from app.shared.enums import HazardType, PriorityLevel, Urgency
 
@@ -75,8 +102,61 @@ def test_priority_score_small_fire_medium() -> None:
         urgency=Urgency.LOW,
         risk_flags=[],
     )
-    assert 25 <= score < 50  # noqa: PLR2004
+    assert score == 36, f"expected 36, got {score}"
     assert score_to_level(score) == PriorityLevel.MEDIUM
+
+
+def test_priority_score_flood_50_people_medium_exact() -> None:
+    """Flood + 50 people + MEDIUM urgency = 64 → HIGH (§7.2 golden example)."""
+    from app.modules.triage.priority import compute_priority_score, score_to_level
+    from app.shared.enums import HazardType, PriorityLevel, Urgency
+
+    score = compute_priority_score(
+        hazard_types=[HazardType.FLOOD],
+        people_count=50,
+        urgency=Urgency.MEDIUM,
+        risk_flags=[],
+    )
+    assert score == 64, f"expected 64, got {score}"
+    assert score_to_level(score) == PriorityLevel.HIGH
+
+
+def test_priority_none_and_zero_give_same_score() -> None:
+    """people_count=None and people_count=0 must produce the same score."""
+    from app.modules.triage.priority import compute_priority_score
+    from app.shared.enums import HazardType, Urgency
+
+    kwargs = {"hazard_types": [HazardType.OTHER], "urgency": Urgency.MEDIUM, "risk_flags": []}
+    score_none = compute_priority_score(people_count=None, **kwargs)  # type: ignore[arg-type]
+    score_zero = compute_priority_score(people_count=0, **kwargs)  # type: ignore[arg-type]
+    assert score_none == score_zero
+
+
+def test_priority_boundary_24_25() -> None:
+    """Score 24 → LOW, score 25 → MEDIUM."""
+    from app.modules.triage.priority import score_to_level
+    from app.shared.enums import PriorityLevel
+
+    assert score_to_level(24) == PriorityLevel.LOW
+    assert score_to_level(25) == PriorityLevel.MEDIUM
+
+
+def test_priority_boundary_49_50() -> None:
+    """Score 49 → MEDIUM, score 50 → HIGH."""
+    from app.modules.triage.priority import score_to_level
+    from app.shared.enums import PriorityLevel
+
+    assert score_to_level(49) == PriorityLevel.MEDIUM
+    assert score_to_level(50) == PriorityLevel.HIGH
+
+
+def test_priority_boundary_74_75() -> None:
+    """Score 74 → HIGH, score 75 → CRITICAL."""
+    from app.modules.triage.priority import score_to_level
+    from app.shared.enums import PriorityLevel
+
+    assert score_to_level(74) == PriorityLevel.HIGH
+    assert score_to_level(75) == PriorityLevel.CRITICAL
 
 
 def test_priority_score_no_hazards_returns_nonzero() -> None:
@@ -189,3 +269,83 @@ def test_analysis_output_summary_too_long_fails() -> None:
             ),
             summary="x" * 301,  # exceeds 300 char limit
         )
+
+
+def test_analysis_output_count_above_max_is_clamped_not_rejected() -> None:
+    """A count of 11 must be silently clamped to 10, not cause a ValidationError (D14)."""
+    from app.modules.ai.schemas import AnalysisOutput, ResourceCounts
+    from app.shared.enums import HazardType, Urgency
+
+    output = AnalysisOutput(
+        hazard_types=[HazardType.FIRE],
+        urgency=Urgency.HIGH,
+        risk_flags=[],
+        required_resources=ResourceCounts(
+            ambulance=11, fire_truck=0, rescue_team=0, medical_team=0
+        ),
+        summary="Test clamping.",
+    )
+    assert output.required_resources.ambulance == 10, "11 should be clamped to 10"
+
+
+# ── Rules: clamp_counts and apply_floors ──────────────────────────────────────
+
+
+def test_clamp_counts_reduces_above_max() -> None:
+    """clamp_counts() must reduce any count above MAX_UNITS_PER_TYPE."""
+    from app.modules.triage.rules import MAX_UNITS_PER_TYPE, clamp_counts
+    from app.shared.enums import ResourceType
+
+    result = clamp_counts({ResourceType.AMBULANCE: 15, ResourceType.FIRE_TRUCK: 0})
+    assert result[ResourceType.AMBULANCE] == MAX_UNITS_PER_TYPE
+    assert result[ResourceType.FIRE_TRUCK] == 0
+
+
+def test_clamp_counts_negatives_become_zero() -> None:
+    from app.modules.triage.rules import clamp_counts
+    from app.shared.enums import ResourceType
+
+    result = clamp_counts({ResourceType.RESCUE_TEAM: -3})
+    assert result[ResourceType.RESCUE_TEAM] == 0
+
+
+def test_apply_floors_raises_count_to_floor() -> None:
+    """apply_floors() must never reduce a count, only raise it to the minimum."""
+    from app.modules.triage.rules import apply_floors
+    from app.shared.enums import HazardType, ResourceType, RiskFlag
+
+    counts = {ResourceType.FIRE_TRUCK: 0, ResourceType.RESCUE_TEAM: 0}
+    result = apply_floors(
+        counts,
+        hazard_types=[HazardType.FIRE],
+        risk_flags=[RiskFlag.TRAPPED_PEOPLE],
+    )
+    assert result[ResourceType.FIRE_TRUCK] >= 1  # FIRE floor
+    assert result[ResourceType.RESCUE_TEAM] >= 1  # TRAPPED_PEOPLE floor
+
+
+def test_apply_floors_does_not_reduce_existing_count() -> None:
+    """apply_floors() must not lower a count that is already above the floor."""
+    from app.modules.triage.rules import apply_floors
+    from app.shared.enums import HazardType, ResourceType
+
+    counts = {ResourceType.FIRE_TRUCK: 5}
+    result = apply_floors(counts, hazard_types=[HazardType.FIRE], risk_flags=[])
+    assert result[ResourceType.FIRE_TRUCK] == 5
+
+
+# ── Alembic single-head check (D17) ──────────────────────────────────────────
+
+
+def test_alembic_has_exactly_one_head() -> None:
+    """There must be exactly one Alembic revision head at all times."""
+    import os
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    alembic_ini = os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")
+    cfg = Config(alembic_ini)
+    script = ScriptDirectory.from_config(cfg)
+    heads = script.get_heads()
+    assert len(heads) == 1, f"Expected 1 Alembic head, found {len(heads)}: {heads}"

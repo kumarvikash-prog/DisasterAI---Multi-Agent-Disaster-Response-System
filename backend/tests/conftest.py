@@ -1,7 +1,6 @@
 """Test configuration and shared fixtures for the backend test suite.
 
-Most tests do NOT need a database and use the FastAPI TestClient
-with a mocked ``get_session`` dependency.
+No automated tests require or connect to a live database.
 """
 
 from __future__ import annotations
@@ -13,8 +12,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# Ensure DATABASE_URL is set for tests
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost/disasterai_test")
+# Synthetic URL for configuration and import validation only; no live connection is made.
+os.environ.setdefault(
+    "DATABASE_URL",
+    "postgresql+psycopg://synthetic_test_user:synthetic_test_pass@localhost:5432/synthetic_test_db",
+)
 os.environ.setdefault("JWT_SECRET", "test-secret-32-chars-long-for-tests")
 os.environ.setdefault("ENV", "test")
 

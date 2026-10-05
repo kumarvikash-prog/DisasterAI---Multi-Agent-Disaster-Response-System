@@ -24,7 +24,9 @@ def test_config_development_does_not_require_long_jwt_secret() -> None:
     import os
 
     os.environ["ENV"] = "development"
-    os.environ["DATABASE_URL"] = "postgresql+psycopg://localhost/disasterai_test"
+    os.environ["DATABASE_URL"] = (
+        "postgresql+psycopg://synthetic_test_user:synthetic_test_pass@localhost:5432/synthetic_test_db"
+    )
     os.environ["JWT_SECRET"] = "short"
 
     from importlib import reload
@@ -45,7 +47,9 @@ def test_config_production_rejects_short_jwt_secret() -> None:
     with pytest.raises((ValueError, ValidationError)):
         cfg.Settings(
             ENV="production",
-            DATABASE_URL="postgresql+psycopg://localhost/disasterai_test",
+            DATABASE_URL=(
+                "postgresql+psycopg://synthetic_test_user:synthetic_test_pass@localhost:5432/synthetic_test_db"
+            ),
             JWT_SECRET="tooshort",
         )
 
@@ -55,17 +59,17 @@ def test_config_database_url_rewrite_postgresql_to_psycopg() -> None:
     import app.core.config as cfg
 
     settings = cfg.Settings(
-        DATABASE_URL="postgresql://localhost/mydb",
+        DATABASE_URL="postgresql://synthetic_host/synthetic_test_db",
         JWT_SECRET="dev-secret-change-me-in-production-must-be-32-chars",
     )
-    assert settings.DATABASE_URL == "postgresql+psycopg://localhost/mydb"
+    assert settings.DATABASE_URL == "postgresql+psycopg://synthetic_host/synthetic_test_db"
 
 
 def test_config_database_url_psycopg_passed_through() -> None:
     """A correct 'postgresql+psycopg://' URL must pass through unchanged."""
     import app.core.config as cfg
 
-    url = "postgresql+psycopg://localhost/mydb"
+    url = "postgresql+psycopg://synthetic_host/synthetic_test_db"
     settings = cfg.Settings(
         DATABASE_URL=url,
         JWT_SECRET="dev-secret-change-me-in-production-must-be-32-chars",

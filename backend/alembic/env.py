@@ -9,9 +9,13 @@ from __future__ import annotations
 import os
 from logging.config import fileConfig
 
+from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+
+# Load .env for local CLI runs when DATABASE_URL is not pre-exported
+load_dotenv()
 
 # ── Alembic config ────────────────────────────────────────────────────────────
 config = context.config

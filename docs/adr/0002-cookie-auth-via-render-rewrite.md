@@ -1,7 +1,7 @@
 # ADR-0002 — Cookie Auth via Render Rewrite Proxy
 
-**Status:** Accepted (verify with Phase 0 spike)
-**Date:** 2026-10-02
+**Status:** Superseded by [ADR-0005](0005-single-render-web-service.md)
+**Date:** 2026-10-02 (Superseded 2026-10-05)
 
 ## Context
 
@@ -20,3 +20,5 @@ The Render **static site** has a rewrite rule: `/api/*` → `https://<backend>.o
 **Bad:** Render rewrite rules must be configured correctly. The Phase 0 spike (§11.8, check 3) must verify cookie behaviour on Chrome, Firefox, and Safari/iOS before Phase 1 starts.
 
 **Revisit when:** Render rewrite is confirmed unreliable → activate Plan B.
+
+> **Update (2026-10-05):** Plan B was activated. The two-service architecture with Render rewrite proxy has been superseded by [ADR-0005](0005-single-render-web-service.md). A single Render Web Service now serves both the compiled React frontend and the FastAPI API.

@@ -21,7 +21,7 @@ _SPIKE_COOKIE_NAME = "spike_test"
 
 @spike_router.post("/set-cookie", summary="[Spike] Set a test cookie")
 def set_spike_cookie(response: Response) -> dict[str, str]:
-    """Set a test HttpOnly cookie to verify the Render /api/* proxy passes Set-Cookie."""
+    """Set a test HttpOnly cookie to verify same-origin cookie round-trip in deployment."""
     response.set_cookie(
         key=_SPIKE_COOKIE_NAME,
         value="hello-from-backend",
@@ -37,5 +37,5 @@ def set_spike_cookie(response: Response) -> dict[str, str]:
 def whoami(
     spike_test: str | None = Cookie(default=None, alias=_SPIKE_COOKIE_NAME),
 ) -> dict[str, str | None]:
-    """Return the test cookie value — proves the browser sent it back through the proxy."""
+    """Return the test cookie value — proves the browser sent it back on same-origin requests."""
     return {"spike_test_cookie": spike_test}

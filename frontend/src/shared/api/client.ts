@@ -2,7 +2,7 @@
  * Typed fetch wrapper for the DisasterAI API.
  *
  * Rules:
- * - Always uses relative /api/v1 base path (Vite proxy in dev; Render rewrite in prod).
+ * - Always uses relative /api/v1 base path (Vite proxy in dev; same-origin FastAPI in prod).
  * - credentials: "same-origin" so HTTP-only cookies are sent automatically.
  * - Adds X-Requested-With: fetch header on all non-GET requests (CSRF protection).
  * - Normalises the backend error envelope into a typed ApiError.

@@ -6,6 +6,8 @@ validated at import time when the module-level ``settings`` singleton is created
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -86,6 +88,15 @@ class Settings(BaseSettings):
         default=False,
         description=(
             "Mount the temporary /api/v1/_spike/* endpoints when true. " "Remove after Phase 0."
+        ),
+    )
+
+    # ── Frontend static serving ──────────────────────────────────────────────
+    FRONTEND_DIST_DIR: Path | None = Field(
+        default=None,
+        description=(
+            "Optional directory path to compiled frontend dist. "
+            "Defaults to <repo-root>/frontend/dist when omitted."
         ),
     )
 

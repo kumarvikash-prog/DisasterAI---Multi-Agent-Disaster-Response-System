@@ -7,12 +7,14 @@ Creates and configures the FastAPI app instance:
   - API router mounted at /api/v1
   - Health endpoints
   - Spike router (only when FEATURE_SPIKE=true; removed after Phase 0)
+  - Production React SPA serving from frontend/dist (assets + index.html fallback)
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -26,6 +28,7 @@ from app.core.errors import (
     unhandled_exception_handler,
     validation_error_handler,
 )
+from app.core.frontend import mount_frontend
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules import api_router
@@ -43,7 +46,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def create_app() -> FastAPI:
+def create_app(frontend_dist_dir: Path | str | None = None) -> FastAPI:
     """Construct and return the FastAPI application.
 
     Separating creation from the module-level scope allows importing the factory
@@ -85,6 +88,9 @@ def create_app() -> FastAPI:
         from app.modules.spike import spike_router  # noqa: PLC0415
 
         app.include_router(spike_router, prefix="/api/v1")
+
+    # ── Frontend static serving (when production build exists) ───────────────
+    mount_frontend(app, dist_dir=frontend_dist_dir)
 
     return app
 

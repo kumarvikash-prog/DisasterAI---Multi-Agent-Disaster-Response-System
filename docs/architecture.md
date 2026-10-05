@@ -5,15 +5,15 @@
 ## System context
 
 ```
- ┌───────────┐        ┌─────────────────────────────┐
- │  Citizen  │──────► │  Render Static Site         │        ┌────────────────┐
- └───────────┘  HTTPS │  (React build, /api rewrite) │        │ Google Gemini  │
- ┌───────────┐        └──────────────┬──────────────┘        │ API (LLM)      │
- │ Authority │──────►                │ /api/* proxied        └───────▲────────┘
- └───────────┘        ┌──────────────▼──────────────┐                │
-                       │ Render Web Service          │────────────────┘
-                       │ FastAPI + LangGraph         │
-                       └──────────────┬──────────────┘
+ ┌───────────┐
+ │  Citizen  │────────┐
+ └───────────┘  HTTPS │
+ ┌───────────┐        ▼
+ │ Authority │──► ┌─────────────────────────────────────────┐        ┌────────────────┐
+ └───────────┘    │ ONE Render Web Service                  │        │ Google Gemini  │
+                  │   ├── React production build (dist)     │───────►│ API (LLM)      │
+                  │   └── FastAPI API (/api/v1/*)           │        └────────────────┘
+                  └───────────────────┬─────────────────────┘
                                       │ SQL (pooled, TLS)
                             ┌─────────▼─────────┐
                             │ Neon PostgreSQL   │
@@ -72,5 +72,5 @@ See `docs/adr/` for the rationale behind each decision.
 | AI | LangGraph (inside the backend), Gemini default, OpenAI-compatible adapter ready |
 | Database | PostgreSQL 16 (Neon cloud, local native for dev) |
 | Auth | Cookie JWT (15 min access + 7 day refresh, HTTP-only, Secure, SameSite=Lax) |
-| Hosting | Render (web service + static site with /api rewrite proxy) |
+| Hosting | Render (single web service: FastAPI API + React SPA) |
 | No | Docker, Redis, WebSockets (Phase 1), PostGIS (Phase 1), CI/CD (Phase 1) |

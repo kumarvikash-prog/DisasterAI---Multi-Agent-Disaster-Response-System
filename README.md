@@ -18,13 +18,24 @@ DisasterAI is a deliberately simple, deployable-from-day-one modular monolith th
 ## Architecture at a glance
 
 ```
-Browser (React/Vite) ──► /api rewrite ──► FastAPI (uvicorn)
-                                              │
-                          ┌───────────────────┤
-                          │                   │
-                     PostgreSQL          LangGraph
-                     (Neon, cloud)       + Gemini API
+Browser
+   │ HTTPS
+   ▼
+ONE Render Web Service
+   │
+   ├── FastAPI API: /api/v1/*
+   │
+   ├── React production build: frontend/dist
+   │
+   ├── Neon PostgreSQL (pooled TLS)
+   │
+   └── Gemini API
 ```
+
+### Local vs. Production routing
+
+- **Local development:** Browser (`http://localhost:5173`) ──► Vite dev server ──► `/api` proxy ──► FastAPI (`http://localhost:8000`)
+- **Production:** Browser ──► ONE Render Web Service (FastAPI serves compiled React from `frontend/dist` + API at `/api/v1/*`)
 
 | Layer | Technology |
 |---|---|
@@ -32,7 +43,7 @@ Browser (React/Vite) ──► /api rewrite ──► FastAPI (uvicorn)
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2.x (sync), psycopg 3, Alembic |
 | AI | LangGraph, LangChain, `langchain-google-genai` (Gemini default) |
 | Database | PostgreSQL 16 (Neon in cloud, local native install for dev) |
-| Hosting | Render (web service + static site) |
+| Hosting | Render (single web service: FastAPI API + React SPA) |
 
 ---
 
@@ -170,6 +181,29 @@ cd backend && alembic revision --autogenerate -m "describe the change"
 ```
 
 > ⚠️ **Neon and Render are configured separately.** The local setup uses your local PostgreSQL.
+
+---
+
+## Production deployment (Render)
+
+The production architecture runs as **ONE Render Web Service**. FastAPI serves both the API and the compiled React SPA build.
+
+### Render service configuration
+
+| Setting | Value |
+|---|---|
+| **Service Type** | Web Service |
+| **Root Directory** | Repository root (`.`) |
+| **Environment** | Python |
+| **Build Command** | `npm ci --prefix frontend && npm run build --prefix frontend && pip install -r backend/requirements.txt && cd backend && alembic upgrade head` |
+| **Start Command** | `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` |
+| **Health Check Path** | `/api/v1/health` |
+
+### Build sequence details
+1. Frontend dependencies installed via `npm ci --prefix frontend`.
+2. React production build generated into `frontend/dist` via Vite.
+3. Backend Python dependencies installed via `pip install -r backend/requirements.txt`.
+4. Database migrations applied via `alembic upgrade head` using `DATABASE_URL_DIRECT`.
 
 ---
 

@@ -12,7 +12,7 @@ Verify these checks on the single Render Web Service URL (e.g. `https://<service
 | 4 | `/api/v1/health` liveness probe | `GET /api/v1/health` returns `{"status": "ok"}` quickly without database query | — | — |
 | 5 | `/api/v1/health/db` connectivity | `GET /api/v1/health/db` returns `{"status": "ok", "db": "reachable"}` against Neon | — | — |
 | 6 | Same-origin cookie round-trip | Call spike endpoints or login; verify `Set-Cookie` and subsequent cookie return without CORS or proxy rewrites | — | — |
-| 7 | Alembic migrations in build | Review Render build log to confirm `alembic upgrade head` executed against `DATABASE_URL_DIRECT` | — | — |
+| 7 | Alembic migrations in build | Review Render build log to confirm `alembic upgrade head` executed against `DATABASE_URL` | — | — |
 | 8 | Gemini smoke test | Run `python scripts/llm_smoke.py` or trigger analysis; verify Gemini response | — | — |
 | 9 | Cold start behavior | After 15+ min idle on free tier, verify service resumes and responds cleanly | — | — |
 | 10 | Keep-alive behavior | Pinger hits `GET /api/v1/health` to keep service warm while Neon database sleeps when idle | — | — |
@@ -60,8 +60,7 @@ The production deployment runs as ONE Render Web Service.
 
 Configured in Render Web Service environment settings:
 - `ENV=production`
-- `DATABASE_URL=<Neon pooled connection string>`
-- `DATABASE_URL_DIRECT=<Neon direct connection string>`
+- `DATABASE_URL=<Neon connection string>`
 - `JWT_SECRET=<strong secret, >= 32 chars>`
 - `COOKIE_SECURE=true`
 - `GOOGLE_API_KEY=<Gemini API key>`

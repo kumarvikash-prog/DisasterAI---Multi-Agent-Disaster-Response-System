@@ -36,19 +36,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str = Field(
         ...,
         description=(
-            "Pooled connection string used by the app (psycopg 3 dialect). "
+            "Neon PostgreSQL connection string (psycopg 3 dialect). "
             "Neon gives 'postgresql://…' which is auto-rewritten to 'postgresql+psycopg://…'."
         ),
     )
-    DATABASE_URL_DIRECT: str | None = Field(
-        default=None,
-        description=(
-            "Direct (non-pooled) connection string used by Alembic for migrations. "
-            "Falls back to DATABASE_URL if not set."
-        ),
-    )
-    # Separate test DB so tests never touch the dev database
-    TEST_DATABASE_URL: str | None = Field(default=None)
 
     # ── Auth / Security ───────────────────────────────────────────────────────
     JWT_SECRET: str = Field(
@@ -127,18 +118,6 @@ class Settings(BaseSettings):
                 "DATABASE_URL must use the 'postgresql+psycopg://' dialect prefix. "
                 f"Received: {v!r}"
             )
-        return v
-
-    @field_validator("DATABASE_URL_DIRECT", mode="before")
-    @classmethod
-    def _rewrite_database_url_direct(cls, v: object) -> object:
-        """Same rewrite applied to the direct URL."""
-        if (
-            isinstance(v, str)
-            and v.startswith(_PLAIN_PG_PREFIX)
-            and not v.startswith(_PSYCOPG_PREFIX)
-        ):
-            return _PSYCOPG_PREFIX + v[len(_PLAIN_PG_PREFIX) :]
         return v
 
     @model_validator(mode="after")

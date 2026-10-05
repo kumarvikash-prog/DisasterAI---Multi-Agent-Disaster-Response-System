@@ -21,7 +21,7 @@ Consolidate into **ONE Render Web Service**:
 2. **FastAPI Serves React Production Build:** During production builds, `frontend/dist` is generated via Vite. FastAPI mounts static assets under `/assets/*`, serves root-level static files (e.g. `/vite.svg`), and falls back to `frontend/dist/index.html` for all client-side browser routes (e.g. `/login`, `/authority/incidents/123`).
 3. **Strict API Route Isolation:** The SPA fallback router explicitly excludes `/api` and `/api/*` paths, ensuring that missing API routes return standard 404 JSON envelopes and never return `index.html`.
 4. **No Render Static Site & No Rewrite Proxy:** The separate static site service and rewrite rules are eliminated completely.
-5. **Neon PostgreSQL Remains External:** Neon continues to provide the managed serverless PostgreSQL database (pooled connection string for the runtime app; direct connection string for Alembic migrations).
+5. **Neon PostgreSQL Remains External:** Neon continues to provide the managed serverless PostgreSQL database via a single connection string (`DATABASE_URL`) used by both the runtime app and Alembic migrations.
 6. **Local Development Unchanged:** Local development continues using two local processes:
    - FastAPI via Uvicorn on port 8000 (`uvicorn app.main:app --reload --port 8000`).
    - Vite dev server on port 5173 (`npm run dev`), which proxies `/api` to `http://localhost:8000`.

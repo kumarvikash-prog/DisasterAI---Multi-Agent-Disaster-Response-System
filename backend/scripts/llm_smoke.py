@@ -17,7 +17,7 @@ import os
 import sys
 import time
 
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/disasterai_dev")
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost/test_db")
 
 from app.core.config import settings  # noqa: E402
 from app.modules.ai.schemas import AnalysisOutput  # noqa: E402

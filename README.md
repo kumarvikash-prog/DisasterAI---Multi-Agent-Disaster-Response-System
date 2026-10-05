@@ -42,7 +42,7 @@ ONE Render Web Service
 | Frontend | React 18 + TypeScript, Vite, Tailwind CSS, TanStack Query, React Hook Form + Zod |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2.x (sync), psycopg 3, Alembic |
 | AI | LangGraph, LangChain, `langchain-google-genai` (Gemini default) |
-| Database | PostgreSQL 16 (Neon in cloud, local native install for dev) |
+| Database | PostgreSQL 16 (Neon cloud) |
 | Hosting | Render (single web service: FastAPI API + React SPA) |
 
 ---
@@ -78,15 +78,8 @@ disasterai/
 | Python | **3.12** |
 | Node.js | Current LTS (22+) |
 | npm | 10+ |
-| PostgreSQL | **16** (native install, no Docker) |
+| Database | Neon PostgreSQL (cloud) |
 | Git | Latest stable |
-
-Create two local databases before starting:
-
-```bash
-createdb disasterai_dev
-createdb disasterai_test
-```
 
 ---
 
@@ -180,8 +173,6 @@ cd backend && alembic revision --autogenerate -m "describe the change"
 # Always review the generated file before committing.
 ```
 
-> ⚠️ **Neon and Render are configured separately.** The local setup uses your local PostgreSQL.
-
 ---
 
 ## Production deployment (Render)
@@ -203,15 +194,15 @@ The production architecture runs as **ONE Render Web Service**. FastAPI serves b
 1. Frontend dependencies installed via `npm ci --prefix frontend`.
 2. React production build generated into `frontend/dist` via Vite.
 3. Backend Python dependencies installed via `pip install -r backend/requirements.txt`.
-4. Database migrations applied via `alembic upgrade head` using `DATABASE_URL_DIRECT`.
+4. Database migrations applied via `alembic upgrade head` using `DATABASE_URL`.
 
 ---
 
 ## Important notes
 
-- **No Docker.** Local dev uses native installs.
+- **No Docker.**
 - **No Redis.** Rate limiting is in-memory (single-process only; documented limit).
 - **No WebSockets in Phase 1.** Both dashboards use polling.
-- **Neon** (cloud PostgreSQL) and **Render** (hosting) are connected after Phase 0 scaffolding.
+- **Neon** (serverless cloud PostgreSQL) handles database storage via the single `DATABASE_URL`.
 - **The LLM is an advisor, never an actor.** Every AI recommendation requires human approval before anything is dispatched.
 - **Secrets** go in `.env` (git-ignored). Never commit a real `.env`.

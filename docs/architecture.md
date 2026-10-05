@@ -70,7 +70,7 @@ See `docs/adr/` for the rationale behind each decision.
 | Backend | Python 3.12, FastAPI, sync SQLAlchemy 2.x, psycopg 3, Alembic |
 | Frontend | React 18, TypeScript strict, Vite, Tailwind CSS, TanStack Query |
 | AI | LangGraph (inside the backend), Gemini default, OpenAI-compatible adapter ready |
-| Database | PostgreSQL 16 (Neon cloud, local native for dev) |
+| Database | PostgreSQL 16 (Neon cloud) |
 | Auth | Cookie JWT (15 min access + 7 day refresh, HTTP-only, Secure, SameSite=Lax) |
 | Hosting | Render (single web service: FastAPI API + React SPA) |
 | No | Docker, Redis, WebSockets (Phase 1), PostGIS (Phase 1), CI/CD (Phase 1) |

@@ -1,6 +1,6 @@
 """Alembic environment configuration.
 
-Reads DATABASE_URL_DIRECT (for migrations) or falls back to DATABASE_URL.
+Reads DATABASE_URL for migrations.
 Uses the SQLAlchemy metadata from all modules (auto-generates migrations).
 """
 
@@ -18,10 +18,14 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# ── Use DATABASE_URL_DIRECT for migrations (bypasses the pgBouncer pooler) ───
-db_url = os.environ.get("DATABASE_URL_DIRECT") or os.environ.get("DATABASE_URL", "")
+# ── Use DATABASE_URL for migrations ───────────────────────────────────────────
+db_url = os.environ.get("DATABASE_URL", "")
 if not db_url:
-    raise RuntimeError("DATABASE_URL or DATABASE_URL_DIRECT must be set before running Alembic.")
+    raise RuntimeError("DATABASE_URL must be set before running Alembic.")
+
+# Rewrite plain 'postgresql://' to 'postgresql+psycopg://' for psycopg 3
+if db_url.startswith("postgresql://") and not db_url.startswith("postgresql+psycopg://"):
+    db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
 
 config.set_main_option("sqlalchemy.url", db_url)
 

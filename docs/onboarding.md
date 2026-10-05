@@ -8,7 +8,7 @@
 |---|---|---|
 | Python | **3.12** | `brew install python@3.12` (macOS) or python.org |
 | Node.js | Current LTS (22+) | nodejs.org |
-| PostgreSQL | **16** | `brew install postgresql@16` (macOS) |
+| Database | Neon PostgreSQL (cloud) | neon.tech |
 | Git | Latest | pre-installed on macOS |
 
 ## 1. Clone and enter the repo
@@ -18,16 +18,7 @@ git clone <your-repo-url> disasterai
 cd disasterai
 ```
 
-## 2. Create local databases
-
-```bash
-createdb disasterai_dev
-createdb disasterai_test
-```
-
-If `createdb` is not found: `brew services start postgresql@16` first.
-
-## 3. Backend setup
+## 2. Backend setup
 
 ```bash
 cd backend
@@ -44,8 +35,7 @@ Edit `.env` — at minimum fill in:
 
 ```env
 ENV=development
-DATABASE_URL=postgresql+psycopg://localhost/disasterai_dev
-DATABASE_URL_DIRECT=postgresql+psycopg://localhost/disasterai_dev
+DATABASE_URL=postgresql://<user>:<password>@<neon-hostname>/<dbname>?sslmode=require
 JWT_SECRET=any-32-char-string-for-local-dev-only
 ```
 
@@ -94,7 +84,6 @@ python scripts/seed.py
 
 | Problem | Fix |
 |---|---|
-| `createdb: command not found` | Start PostgreSQL: `brew services start postgresql@16`; add `/opt/homebrew/opt/postgresql@16/bin` to PATH |
 | `psycopg` install error | `brew install libpq` then retry |
 | Port 8000 in use | `kill $(lsof -ti:8000)` |
 | Port 5173 in use | Vite will pick the next port — check the terminal output |

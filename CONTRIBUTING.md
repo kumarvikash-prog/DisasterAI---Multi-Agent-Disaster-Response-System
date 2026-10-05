@@ -51,7 +51,7 @@ Types match branch prefixes above. Scope is the module or area. Description is i
 
 - Every bug fix ships with a regression test.
 - Tests **never call the real LLM** by default (use the fake chat model fixture).
-- Tests use `disasterai_test` database and roll back between tests.
+- Database integration tests roll back transactions between test runs.
 - No test should depend on execution order.
 
 ```bash

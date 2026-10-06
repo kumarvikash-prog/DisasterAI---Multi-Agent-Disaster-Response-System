@@ -6,7 +6,6 @@ Creates and configures the FastAPI app instance:
   - Exception handlers (AppError, validation, CSRF, 500 catch-all)
   - API router mounted at /api/v1
   - Health endpoints
-  - Spike router (only when FEATURE_SPIKE=true; removed after Phase 0)
   - Production React SPA serving from frontend/dist (assets + index.html fallback)
 """
 
@@ -85,12 +84,6 @@ def create_app(frontend_dist_dir: Path | str | None = None) -> FastAPI:
 
     # ── API router ────────────────────────────────────────────────────────────
     app.include_router(api_router, prefix="/api/v1")
-
-    # ── Spike router (Phase 0 only; delete after §11.8) ──────────────────────
-    if settings.FEATURE_SPIKE:
-        from app.modules.spike import spike_router  # noqa: PLC0415
-
-        app.include_router(spike_router, prefix="/api/v1")
 
     # ── Frontend static serving (when production build exists) ───────────────
     mount_frontend(app, dist_dir=frontend_dist_dir)

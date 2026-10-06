@@ -74,14 +74,6 @@ class Settings(BaseSettings):
     MAX_UNITS_PER_TYPE: int = Field(default=10, description="Upper clamp on LLM-suggested counts.")
     DEFAULT_SPEED_KMH: float = Field(default=40.0, description="ETA calculation speed in km/h.")
 
-    # ── Feature flags ─────────────────────────────────────────────────────────
-    FEATURE_SPIKE: bool = Field(
-        default=False,
-        description=(
-            "Mount the temporary /api/v1/_spike/* endpoints when true. " "Remove after Phase 0."
-        ),
-    )
-
     # ── Frontend static serving ──────────────────────────────────────────────
     FRONTEND_DIST_DIR: Path | None = Field(
         default=None,

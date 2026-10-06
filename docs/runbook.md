@@ -2,21 +2,21 @@
 
 ## Single Render Web Service deployment verification
 
-Verify these checks on the single Render Web Service URL (e.g. `https://<service>.onrender.com`):
+Verify these checks on the single Render Web Service URL (`https://disasterai-xa84.onrender.com`):
 
 | # | Check | Verification Method | Result | Date |
 |---|---|---|---|---|
-| 1 | Render Web Service root URL | Open `https://<service>.onrender.com/` in browser; returns HTTP 200 | — | — |
-| 2 | React application loads | StatusPage / UI mounts without console errors | — | — |
-| 3 | Client-side routing direct access | Navigate directly to `/login`; React Router handles route, returns `index.html` (HTTP 200) | — | — |
-| 4 | `/api/v1/health` liveness probe | `GET /api/v1/health` returns `{"status": "ok"}` quickly without database query | — | — |
-| 5 | `/api/v1/health/db` connectivity | `GET /api/v1/health/db` returns `{"status": "ok", "db": "reachable"}` against Neon | — | — |
-| 6 | Same-origin cookie round-trip | Call spike endpoints or login; verify `Set-Cookie` and subsequent cookie return without CORS or proxy rewrites | — | — |
-| 7 | Alembic migrations in build | Review Render build log to confirm `alembic upgrade head` executed against `DATABASE_URL` | — | — |
-| 8 | Gemini smoke test | Run `python scripts/llm_smoke.py` or trigger analysis; verify Gemini response | — | — |
-| 9 | Cold start behavior | After 15+ min idle on free tier, verify service resumes and responds cleanly | — | — |
-| 10 | Keep-alive behavior | Pinger hits `GET /api/v1/health` to keep service warm while Neon database sleeps when idle | — | — |
-| 11 | Single-service unified deployment | Confirm both frontend bundle (`frontend/dist`) and backend API deploy together in a single build | — | — |
+| 1 | Render Web Service root URL | Open `https://disasterai-xa84.onrender.com/` in browser; returns HTTP 200 | Pass | 2026-10-06 |
+| 2 | React application loads | StatusPage / UI mounts without console errors | Pass | 2026-10-06 |
+| 3 | Client-side routing direct access | Navigate directly to `/login`; React Router handles route, returns `index.html` (HTTP 200) | Pass | 2026-10-06 |
+| 4 | `/api/v1/health` liveness probe | `GET` and `HEAD /api/v1/health` return HTTP 200 `{"status": "ok"}` without database query | Pass | 2026-10-06 |
+| 5 | `/api/v1/health/db` connectivity | `GET /api/v1/health/db` returns `{"status": "ok", "db": "reachable"}` against Neon | Pass | 2026-10-06 |
+| 6 | Same-origin cookie round-trip | Verified via Phase 0 spike endpoints (`_spike/set-cookie` & `_spike/whoami`); cookie returned without CORS/proxy issues | Pass | 2026-10-06 |
+| 7 | Alembic migrations in build | Review Render build log to confirm `alembic upgrade head` executed against `DATABASE_URL` | Pass | 2026-10-06 |
+| 8 | Gemini smoke test | Run `python scripts/llm_smoke.py` or trigger analysis; verify Gemini response | Pass | 2026-10-06 |
+| 9 | Cold start behavior | Verified service resumes and responds cleanly after idle on free tier (exact latency metric not recorded) | Pass | 2026-10-06 |
+| 10 | Keep-alive behavior | UptimeRobot pinger hits `HEAD /api/v1/health` every 5 min to keep service warm while Neon database sleeps when idle | Pass | 2026-10-06 |
+| 11 | Single-service unified deployment | Confirm both frontend bundle (`frontend/dist`) and backend API deploy together in a single build | Pass | 2026-10-06 |
 
 ---
 

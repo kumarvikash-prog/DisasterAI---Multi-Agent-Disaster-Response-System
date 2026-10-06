@@ -28,6 +28,14 @@ def test_health_returns_200(client: TestClient) -> None:
     assert "timestamp" in body
 
 
+def test_health_head_returns_200(client: TestClient) -> None:
+    """HEAD /api/v1/health must respond 200 without opening a database session (UptimeRobot)."""
+    with patch("app.core.db.SessionLocal") as mock_session_factory:
+        response = client.head("/api/v1/health")
+        assert response.status_code == 200
+        mock_session_factory.assert_not_called()
+
+
 def test_health_does_not_open_database_session(client: TestClient) -> None:
     """The liveness probe must NEVER open a database session.
 

@@ -13,6 +13,8 @@ import uuid
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
 from starlette.status import (
     HTTP_403_FORBIDDEN,
     HTTP_422_UNPROCESSABLE_ENTITY,
@@ -115,6 +117,41 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
             details=exc.details,
         ),
         headers={"X-Request-ID": request_id},
+    )
+
+
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    """Handle Starlette / FastAPI HTTPExceptions.
+
+    For API routes (/api and /api/*), formats the error into the standard DisasterAI
+    error envelope via the AppError infrastructure.
+    For non-API routes (e.g. missing static assets), preserves standard HTTP response.
+    """
+    path = request.url.path
+    if path == "/api" or path.startswith("/api/"):
+        if exc.status_code == 404:
+            message = (
+                "Not found." if not exc.detail or exc.detail == "Not Found" else str(exc.detail)
+            )
+            resp = await app_error_handler(request, NotFoundError(message=message))
+        else:
+            code = "METHOD_NOT_ALLOWED" if exc.status_code == 405 else f"HTTP_{exc.status_code}"
+            resp = await app_error_handler(
+                request,
+                AppError(
+                    code=code,
+                    http_status=exc.status_code,
+                    message=str(exc.detail) if exc.detail else "Error.",
+                ),
+            )
+        if exc.headers:
+            resp.headers.update(exc.headers)
+        return resp
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers,
     )
 
 

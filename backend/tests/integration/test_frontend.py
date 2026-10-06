@@ -66,6 +66,14 @@ def test_unknown_api_routes_do_not_return_index_html(mock_client: TestClient) ->
     assert response.status_code == 404
     assert "<!DOCTYPE html>" not in response.text
     assert "Mock React App" not in response.text
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+    # Specific check for /api/v1/nope
+    nope_response = mock_client.get("/api/v1/nope")
+    assert nope_response.status_code == 404
+    assert "<!DOCTYPE html>" not in nope_response.text
+    assert nope_response.json()["error"]["code"] == "NOT_FOUND"
+    assert nope_response.json()["error"]["message"] == "Not found."
 
     # Non-GET to missing API route must also 404 (not 405 from SPA catch-all)
     post_response = mock_client.post(
@@ -75,11 +83,13 @@ def test_unknown_api_routes_do_not_return_index_html(mock_client: TestClient) ->
     )
     assert post_response.status_code == 404
     assert "<!DOCTYPE html>" not in post_response.text
+    assert post_response.json()["error"]["code"] == "NOT_FOUND"
 
     # Root /api route must also not return index.html
     api_root_response = mock_client.get("/api/unknown")
     assert api_root_response.status_code == 404
     assert "<!DOCTYPE html>" not in api_root_response.text
+    assert api_root_response.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_root_returns_index_html(mock_client: TestClient) -> None:

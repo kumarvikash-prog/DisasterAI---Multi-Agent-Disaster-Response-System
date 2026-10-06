@@ -18,6 +18,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.errors import (
@@ -25,6 +26,7 @@ from app.core.errors import (
     CsrfHeaderMissingError,
     app_error_handler,
     csrf_error_handler,
+    http_exception_handler,
     unhandled_exception_handler,
     validation_error_handler,
 )
@@ -77,6 +79,7 @@ def create_app(frontend_dist_dir: Path | str | None = None) -> FastAPI:
     # ── Exception handlers ────────────────────────────────────────────────────
     app.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(CsrfHeaderMissingError, csrf_error_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
 

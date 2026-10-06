@@ -44,7 +44,25 @@ def test_unknown_route_returns_standard_error_envelope(client: TestClient) -> No
     response = client.get("/api/v1/this-route-does-not-exist")
     assert response.status_code == 404
     body = response.json()
-    assert "detail" in body or "error" in body  # accept either until we wire a 404 handler
+    assert "error" in body
+    assert body["error"]["code"] == "NOT_FOUND"
+    assert body["error"]["message"] == "Not found."
+    assert body["error"]["details"] == {}
+    assert "request_id" in body["error"]
+    assert response.headers.get("x-request-id") == body["error"]["request_id"]
+
+
+def test_unknown_api_v1_nope_returns_standard_error_envelope(client: TestClient) -> None:
+    """GET /api/v1/nope must return 404 with §5.5 standard error envelope."""
+    response = client.get("/api/v1/nope")
+    assert response.status_code == 404
+    body = response.json()
+    assert "error" in body
+    assert body["error"]["code"] == "NOT_FOUND"
+    assert body["error"]["message"] == "Not found."
+    assert body["error"]["details"] == {}
+    assert "request_id" in body["error"]
+    assert response.headers.get("x-request-id") == body["error"]["request_id"]
 
 
 def test_post_without_csrf_header_returns_403(client: TestClient) -> None:

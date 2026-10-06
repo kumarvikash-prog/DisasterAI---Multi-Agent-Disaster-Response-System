@@ -6,7 +6,10 @@ import {
   RequireCitizen,
   useAuth,
 } from "../features/auth";
+import { AuthorityLayout } from "../features/authority-navigation";
 import { AuthorityHomePage } from "../pages/AuthorityHomePage";
+import { HospitalsPage } from "../pages/HospitalsPage";
+import { ResourcesPage } from "../pages/ResourcesPage";
 import { CitizenHomePage } from "../pages/CitizenHomePage";
 import { StatusPage } from "../pages/StatusPage";
 
@@ -41,13 +44,18 @@ export function AppRouter() {
           path="/authority"
           element={
             <RequireAuthority>
-              <AuthorityHomePage />
+              <AuthorityLayout />
             </RequireAuthority>
           }
-        />
+        >
+          <Route index element={<AuthorityHomePage />} />
+          <Route path="resources" element={<ResourcesPage />} />
+          <Route path="hospitals" element={<HospitalsPage />} />
+        </Route>
         <Route path="/status" element={<StatusPage />} />
         <Route path="*" element={<RootRedirect />} />
       </Routes>
     </BrowserRouter>
   );
 }
+

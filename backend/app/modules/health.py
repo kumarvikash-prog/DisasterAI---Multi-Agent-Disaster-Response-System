@@ -23,6 +23,7 @@ router = APIRouter()
 
 
 @router.get("/health")
+@router.head("/health", include_in_schema=False)
 def health_check() -> dict[str, str]:
     """Liveness probe — returns immediately without opening a database session."""
     return {"status": "ok", "timestamp": utcnow().isoformat()}

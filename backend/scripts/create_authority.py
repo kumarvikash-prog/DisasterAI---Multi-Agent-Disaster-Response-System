@@ -53,7 +53,6 @@ def main() -> None:
     # Import after path/env setup so DATABASE_URL is available
     from app.core.db import SessionLocal
     from app.core.security import hash_password
-    from app.modules.users.models import User
     from app.modules.users.repository import create_user, get_user_by_email
 
     db = SessionLocal()
@@ -69,7 +68,7 @@ def main() -> None:
                 print(f"Authority account already exists: {authority_email} (no changes made)")
         else:
             new_hash = hash_password(authority_password)
-            user = create_user(
+            create_user(
                 db,
                 name="Authority",
                 email=authority_email,

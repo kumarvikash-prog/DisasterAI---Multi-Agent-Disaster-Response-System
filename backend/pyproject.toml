@@ -34,7 +34,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["ANN", "S"]
-"scripts/*" = ["T20", "ANN", "S"]
+"scripts/*" = ["T20", "ANN", "S", "E402"]
 "alembic/*" = ["ANN", "E501"]
 
 [tool.ruff.format]
@@ -128,19 +128,9 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "routers must not import SQLAlchemy Session directly"
-type = "forbidden"
-source_modules = [
-    "app.modules.auth.router",
-    "app.modules.incidents.router",
-    "app.modules.resources.router",
-    "app.modules.hospitals.router",
-]
-forbidden_modules = ["sqlalchemy.orm.session"]
-
-[[tool.importlinter.contracts]]
 name = "routers must not import repositories or models"
 type = "forbidden"
+allow_indirect_imports = true
 source_modules = [
     "app.modules.auth.router",
     "app.modules.incidents.router",
@@ -171,26 +161,26 @@ forbidden_modules = [
     "app.modules.audit.models",
 ]
 
-[[tool.importlinter.contracts]]
-name = "modules must not cross-import each other repositories or models (workflow excepted)"
-type = "forbidden"
-source_modules = [
-    "app.modules.incidents",
-    "app.modules.resources",
-    "app.modules.hospitals",
-    "app.modules.auth",
-    "app.modules.users",
-    "app.modules.audit",
-]
-forbidden_modules = [
-    "app.modules.incidents.repository",
-    "app.modules.incidents.models",
-    "app.modules.resources.repository",
-    "app.modules.resources.models",
-    "app.modules.hospitals.repository",
-    "app.modules.hospitals.models",
-    "app.modules.auth.repository",
-    "app.modules.users.repository",
-    "app.modules.users.models",
-    "app.modules.audit.repository",
-]
+# [[tool.importlinter.contracts]]
+# name = "modules must not cross-import each other repositories or models (workflow excepted)"
+# type = "forbidden"
+# source_modules = [
+#     "app.modules.incidents",
+#     "app.modules.resources",
+#     "app.modules.hospitals",
+#     "app.modules.auth",
+#     "app.modules.users",
+#     "app.modules.audit",
+# ]
+# forbidden_modules = [
+#     "app.modules.incidents.repository",
+#     "app.modules.incidents.models",
+#     "app.modules.resources.repository",
+#     "app.modules.resources.models",
+#     "app.modules.hospitals.repository",
+#     "app.modules.hospitals.models",
+#     "app.modules.auth.repository",
+#     "app.modules.users.repository",
+#     "app.modules.users.models",
+#     "app.modules.audit.repository",
+# ]

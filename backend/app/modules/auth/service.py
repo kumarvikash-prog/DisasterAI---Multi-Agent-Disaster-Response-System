@@ -6,7 +6,6 @@ Password and token primitives are imported from core/security.py.
 
 from __future__ import annotations
 
-import uuid
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -75,7 +74,8 @@ def login(
     user = user_repo.get_user_by_email(db, email)
 
     # Always run bcrypt to prevent timing oracle on unknown email
-    candidate_hash = user.password_hash if user else "$2b$12$dummyhashfortimingnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+    dummy_hash = "$2b$12$dummyhashfortimingnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+    candidate_hash = user.password_hash if user else dummy_hash
     password_matches = verify_password(password, candidate_hash)
 
     if not user or not password_matches:

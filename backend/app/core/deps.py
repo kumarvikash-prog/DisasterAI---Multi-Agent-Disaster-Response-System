@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Cookie, Depends
@@ -110,7 +111,7 @@ def require_authority(
     return user
 
 
-def require_role(role: Role):  # type: ignore[return]
+def require_role(role: Role) -> Callable[[User], User]:
     """Factory that returns a dependency for a specific role.
 
     Usage: Depends(require_role(Role.AUTHORITY))

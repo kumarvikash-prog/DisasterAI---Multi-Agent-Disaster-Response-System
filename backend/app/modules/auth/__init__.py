@@ -2,4 +2,10 @@
 
 Only symbols exported here may be imported by other modules.
 """
-# TODO(M1.1): export auth router and schemas
+
+from __future__ import annotations
+
+from app.modules.auth.router import router
+from app.modules.auth.schemas import AuthResponse, UserResponse
+
+__all__ = ["router", "AuthResponse", "UserResponse"]

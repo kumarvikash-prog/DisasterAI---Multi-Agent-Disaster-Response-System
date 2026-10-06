@@ -36,12 +36,12 @@ config.set_main_option("sqlalchemy.url", db_url)
 # ── Import the shared Base and all model modules so autogenerate sees them ────
 from app.core.db import Base  # noqa: E402
 
-# TODO: import models as they are created:
-# from app.modules.users.models import *       # noqa: F401, F403
-# from app.modules.incidents.models import *   # noqa: F401, F403
-# from app.modules.resources.models import *   # noqa: F401, F403
-# from app.modules.hospitals.models import *   # noqa: F401, F403
-# from app.modules.audit.models import *       # noqa: F401, F403
+# Import all models so Alembic autogenerate sees them in Base.metadata
+from app.modules.users.models import RefreshToken, User  # noqa: F401, E402
+# TODO(M1.3): from app.modules.incidents.models import *   # noqa: F401, F403
+# TODO(M1.2): from app.modules.resources.models import *   # noqa: F401, F403
+# TODO(M1.2): from app.modules.hospitals.models import *   # noqa: F401, F403
+# TODO(M1.3): from app.modules.audit.models import *       # noqa: F401, F403
 
 target_metadata = Base.metadata
 

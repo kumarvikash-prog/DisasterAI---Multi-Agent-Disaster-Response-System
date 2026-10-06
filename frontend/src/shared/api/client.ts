@@ -6,8 +6,8 @@
  * - credentials: "same-origin" so HTTP-only cookies are sent automatically.
  * - Adds X-Requested-With: fetch header on all non-GET requests (CSRF protection).
  * - Normalises the backend error envelope into a typed ApiError.
- *
- * Refresh-token single-flight logic is deferred to M1.1.
+ * - Single-flight refresh: a single /auth/refresh call is shared by all simultaneous 401s.
+ *   If refresh succeeds, all queued requests retry once. If it fails, they all reject.
  */
 
 const BASE = "/api/v1";
@@ -31,11 +31,37 @@ export class ApiRequestError extends Error {
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** Shared promise while a refresh is in flight; null when idle. */
+let _refreshPromise: Promise<void> | null = null;
+
+async function _doRefresh(): Promise<void> {
+  const resp = await fetch(`${BASE}/auth/refresh`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-Requested-With": "fetch", "Content-Type": "application/json" },
+  });
+  if (!resp.ok) throw new Error("refresh_failed");
+}
+
+/**
+ * Trigger a refresh, deduplicated across simultaneous callers.
+ * All concurrent 401 retries share one /auth/refresh call.
+ */
+function refresh(): Promise<void> {
+  if (!_refreshPromise) {
+    _refreshPromise = _doRefresh().finally(() => {
+      _refreshPromise = null;
+    });
+  }
+  return _refreshPromise;
+}
+
 async function request<T>(
   method: HttpMethod,
   path: string,
   body?: unknown,
   extraHeaders?: Record<string, string>,
+  _isRetry = false,
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -53,6 +79,16 @@ async function request<T>(
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  /* Single-flight refresh on 401 — skip on /auth/* paths to avoid loops */
+  if (response.status === 401 && !_isRetry && !path.startsWith("/auth/")) {
+    try {
+      await refresh();
+      return request<T>(method, path, body, extraHeaders, true);
+    } catch {
+      /* refresh failed — fall through to throw the original 401 */
+    }
+  }
 
   if (!response.ok) {
     const json = await response.json().catch(() => ({

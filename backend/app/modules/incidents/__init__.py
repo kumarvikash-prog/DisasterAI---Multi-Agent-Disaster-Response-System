@@ -1,2 +1,5 @@
 """Incidents module public API."""
-# TODO(M1.3): export router, service, and schemas
+
+from app.modules.incidents.models import Incident, Report
+
+__all__ = ["Incident", "Report"]

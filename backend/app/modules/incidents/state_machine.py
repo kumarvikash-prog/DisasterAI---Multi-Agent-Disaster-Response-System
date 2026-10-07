@@ -1,26 +1,33 @@
-"""Incident state machine.
+"""Incident state machine domain module.
 
-Enforces the valid transition table from §7.1.
-Raise ``InvalidStateTransition`` (→ HTTP 409) for any illegal transition.
+Enforces valid incident lifecycle transitions and transition ownership.
 """
 
 from __future__ import annotations
 
 from app.core.errors import ConflictError
-from app.shared.enums import IncidentStatus
+from app.shared.enums import ActorType, IncidentStatus
 
-# (from_status, to_status) → who can trigger it
-_VALID_TRANSITIONS: set[tuple[IncidentStatus, IncidentStatus]] = {
-    (IncidentStatus.SUBMITTED, IncidentStatus.ANALYZING),  # system (claim)
-    (IncidentStatus.ANALYZING, IncidentStatus.PENDING_REVIEW),  # system (analysis done)
-    (IncidentStatus.ANALYZING, IncidentStatus.SUBMITTED),  # system (sweep re-queue)
-    (IncidentStatus.SUBMITTED, IncidentStatus.SUBMITTED),  # system (sweep, idempotent)
-    (IncidentStatus.PENDING_REVIEW, IncidentStatus.DISPATCHED),  # authority (approve)
-    (IncidentStatus.PENDING_REVIEW, IncidentStatus.REJECTED),  # authority (reject)
-    (IncidentStatus.DISPATCHED, IncidentStatus.RESOLVED),  # authority (resolve)
-}
 
-# Terminal states — no transition out is ever legal
+class InvalidStateTransitionError(ConflictError):
+    """Raised when an illegal incident state transition is attempted."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(code="INVALID_STATE_TRANSITION", message=message)
+
+
+_VALID_TRANSITIONS: frozenset[tuple[IncidentStatus, IncidentStatus]] = frozenset(
+    {
+        (IncidentStatus.SUBMITTED, IncidentStatus.ANALYZING),
+        (IncidentStatus.ANALYZING, IncidentStatus.PENDING_REVIEW),
+        (IncidentStatus.ANALYZING, IncidentStatus.SUBMITTED),
+        (IncidentStatus.SUBMITTED, IncidentStatus.SUBMITTED),
+        (IncidentStatus.PENDING_REVIEW, IncidentStatus.DISPATCHED),
+        (IncidentStatus.PENDING_REVIEW, IncidentStatus.REJECTED),
+        (IncidentStatus.DISPATCHED, IncidentStatus.RESOLVED),
+    }
+)
+
 _TERMINAL_STATES: frozenset[IncidentStatus] = frozenset(
     {
         IncidentStatus.RESOLVED,
@@ -28,27 +35,66 @@ _TERMINAL_STATES: frozenset[IncidentStatus] = frozenset(
     }
 )
 
+_TRANSITION_ACTORS: dict[tuple[IncidentStatus, IncidentStatus], frozenset[ActorType]] = {
+    (IncidentStatus.SUBMITTED, IncidentStatus.ANALYZING): frozenset({ActorType.SYSTEM}),
+    (IncidentStatus.ANALYZING, IncidentStatus.PENDING_REVIEW): frozenset({ActorType.SYSTEM}),
+    (IncidentStatus.ANALYZING, IncidentStatus.SUBMITTED): frozenset({ActorType.SYSTEM}),
+    (IncidentStatus.SUBMITTED, IncidentStatus.SUBMITTED): frozenset({ActorType.SYSTEM}),
+    (IncidentStatus.PENDING_REVIEW, IncidentStatus.DISPATCHED): frozenset({ActorType.USER}),
+    (IncidentStatus.PENDING_REVIEW, IncidentStatus.REJECTED): frozenset({ActorType.USER}),
+    (IncidentStatus.DISPATCHED, IncidentStatus.RESOLVED): frozenset({ActorType.USER}),
+}
 
-def assert_transition(current: IncidentStatus, target: IncidentStatus) -> None:
-    """Raise ``InvalidStateTransition`` if the transition is not in the allowed table.
 
-    Args:
-        current: The incident's current status.
-        target:  The desired next status.
-
-    Raises:
-        ConflictError: With code ``INVALID_STATE_TRANSITION`` if not permitted.
-    """
+def can_transition(
+    current: IncidentStatus,
+    target: IncidentStatus,
+    actor_type: ActorType | None = None,
+) -> bool:
+    """Return True if the transition is allowed."""
     if current in _TERMINAL_STATES:
-        raise ConflictError(
-            code="INVALID_STATE_TRANSITION",
-            message=f"Incident is in terminal state {current!r} and cannot be transitioned.",
-        )
+        return False
     if (current, target) not in _VALID_TRANSITIONS:
-        raise ConflictError(
-            code="INVALID_STATE_TRANSITION",
-            message=(
-                f"Cannot transition from {current!r} to {target!r}. "
-                f"Allowed: {sorted(str(t) for _, t in _VALID_TRANSITIONS if _ == current)}"
-            ),
+        return False
+    if actor_type is not None:
+        allowed_actors = _TRANSITION_ACTORS.get((current, target), frozenset())
+        if actor_type not in allowed_actors:
+            return False
+    return True
+
+
+def assert_transition(
+    current: IncidentStatus,
+    target: IncidentStatus,
+    actor_type: ActorType | None = None,
+) -> None:
+    """Validate transition and raise InvalidStateTransitionError if illegal."""
+    if current in _TERMINAL_STATES:
+        raise InvalidStateTransitionError(
+            f"Incident is in terminal state {current.value!r} and cannot be transitioned."
         )
+
+    if (current, target) not in _VALID_TRANSITIONS:
+        allowed = sorted(t.value for f, t in _VALID_TRANSITIONS if f == current)
+        raise InvalidStateTransitionError(
+            f"Cannot transition from {current.value!r} to {target.value!r}. Allowed: {allowed}"
+        )
+
+    if actor_type is not None:
+        allowed_actors = _TRANSITION_ACTORS.get((current, target), frozenset())
+        if actor_type not in allowed_actors:
+            raise InvalidStateTransitionError(
+                f"Actor {actor_type.value!r} is not permitted to trigger transition "
+                f"from {current.value!r} to {target.value!r}. "
+                f"Allowed actors: {sorted(a.value for a in allowed_actors)}"
+            )
+
+
+def transition(
+    current: IncidentStatus,
+    target: IncidentStatus,
+    actor_type: ActorType | None = None,
+) -> IncidentStatus:
+    """Validate and return the new target state."""
+    assert_transition(current, target, actor_type=actor_type)
+    return target

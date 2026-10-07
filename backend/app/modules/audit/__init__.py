@@ -1,2 +1,5 @@
 """Audit module public API."""
-# TODO(M1.3): export service.record()
+
+from app.modules.audit.service import record, record_audit
+
+__all__ = ["record", "record_audit"]

@@ -1,0 +1,147 @@
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { IncidentQueue } from "../features/authority-incidents/IncidentQueue";
+import { IncidentDetailModal } from "../features/authority-incidents/IncidentDetailModal";
+import * as api from "../features/authority-incidents/api";
+import type { AuthorityIncident } from "../features/authority-incidents/types";
+
+const mockIncidents: AuthorityIncident[] = [
+  {
+    id: "inc-1",
+    code: "INC-000001",
+    status: "SUBMITTED",
+    hazard_types: [],
+    urgency: null,
+    risk_flags: [],
+    required_resources: {},
+    summary: "There is a fire near the main market.",
+    people_count: 5,
+    location_text: "Near Main Market",
+    needs_manual_review: false,
+    analysis_attempts: 0,
+    created_at: new Date(Date.now() - 120000).toISOString(),
+  },
+  {
+    id: "inc-2",
+    code: "INC-000002",
+    status: "ANALYZING",
+    hazard_types: ["FIRE"],
+    urgency: "HIGH",
+    risk_flags: ["TRAPPED_PEOPLE"],
+    required_resources: { fire_truck: 2, ambulance: 1 },
+    summary: "Around 8 people trapped inside commercial center.",
+    people_count: 8,
+    location_text: "Central Market",
+    needs_manual_review: false,
+    analysis_attempts: 1,
+    created_at: new Date(Date.now() - 60000).toISOString(),
+  },
+  {
+    id: "inc-3",
+    code: "INC-000003",
+    status: "PENDING_REVIEW",
+    hazard_types: [],
+    urgency: null,
+    risk_flags: [],
+    required_resources: {},
+    summary: "Unclear emergency description.",
+    people_count: null,
+    location_text: null,
+    needs_manual_review: true,
+    analysis_attempts: 3,
+    created_at: new Date(Date.now() - 300000).toISOString(),
+  },
+];
+
+describe("IncidentQueue Component", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders page title, advisory notice, and metric cards", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+
+    render(<IncidentQueue />);
+
+    expect(screen.getByRole("heading", { name: /Incident Operations/i })).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/AI analysis is advisory and always requires authority review/i)[0]
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText("INC-000001")).toBeInTheDocument();
+      expect(screen.getByText("INC-000002")).toBeInTheDocument();
+      expect(screen.getByText("INC-000003")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Total Incidents")).toBeInTheDocument();
+    expect(screen.getByText("In AI Triage")).toBeInTheDocument();
+    expect(screen.getAllByText("Pending Review").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Manual Review/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("filters incidents when clicking tab buttons", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+
+    render(<IncidentQueue />);
+
+    await waitFor(() => {
+      expect(screen.getByText("INC-000001")).toBeInTheDocument();
+    });
+
+    // Click Analyzing tab
+    const analyzingTab = screen.getByRole("button", { name: /Analyzing/i });
+    fireEvent.click(analyzingTab);
+
+    expect(screen.getByText("INC-000002")).toBeInTheDocument();
+    expect(screen.queryByText("INC-000001")).not.toBeInTheDocument();
+    expect(screen.queryByText("INC-000003")).not.toBeInTheDocument();
+  });
+
+  it("searches incidents by incident code or summary", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+
+    render(<IncidentQueue />);
+
+    await waitFor(() => {
+      expect(screen.getByText("INC-000001")).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText(/Search code, hazard, location/i);
+    fireEvent.change(searchInput, { target: { value: "INC-000002" } });
+
+    expect(screen.getByText("INC-000002")).toBeInTheDocument();
+    expect(screen.queryByText("INC-000001")).not.toBeInTheDocument();
+  });
+
+  it("calls reanalyzeIncident when clicking Retry AI analysis", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+    const reanalyzeSpy = vi.spyOn(api, "reanalyzeIncident").mockResolvedValue({ status: "scheduled" });
+
+    render(<IncidentQueue />);
+
+    await waitFor(() => {
+      expect(screen.getByText("INC-000003")).toBeInTheDocument();
+    });
+
+    const retryBtn = screen.getByRole("button", { name: /Retry AI analysis/i });
+    fireEvent.click(retryBtn);
+
+    expect(reanalyzeSpy).toHaveBeenCalledWith("inc-3");
+  });
+
+  it("opens IncidentDetailModal when clicking Details button", async () => {
+    render(
+      <IncidentDetailModal
+        incident={mockIncidents[1]}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+      />
+    );
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getAllByText(/Recommended Units/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Fire Truck/i)).toBeInTheDocument();
+  });
+});

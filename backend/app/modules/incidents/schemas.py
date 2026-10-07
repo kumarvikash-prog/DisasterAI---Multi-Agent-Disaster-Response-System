@@ -72,3 +72,23 @@ class ReportResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AuthorityIncidentResponse(BaseModel):
+    """Safe analysis data needed by the authority incident queue and detail view."""
+
+    id: uuid.UUID
+    code: str
+    status: str
+    hazard_types: list[str]
+    urgency: str | None
+    risk_flags: list[str]
+    required_resources: dict[str, int]
+    summary: str | None
+    people_count: int | None
+    location_text: str | None
+    needs_manual_review: bool
+    analysis_attempts: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

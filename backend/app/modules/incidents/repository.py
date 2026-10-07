@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.modules.incidents.models import Incident, Report
@@ -81,6 +81,109 @@ def get_incident_by_code(db: Session, code: str) -> Incident | None:
     """Return an incident by unique human-readable code (e.g. INC-000001), or None."""
     stmt = select(Incident).where(Incident.code == code)
     return db.execute(stmt).scalars().first()
+
+
+def list_incidents_for_authority(db: Session) -> Sequence[Incident]:
+    """Return the authority queue with report data loaded for safe presentation."""
+    stmt = (
+        select(Incident)
+        .options(joinedload(Incident.reports))
+        .order_by(Incident.created_at.desc())
+    )
+    return db.execute(stmt).unique().scalars().all()
+
+
+def get_incident_for_authority(db: Session, incident_id: uuid.UUID) -> Incident | None:
+    """Return a single authority-visible incident and its reports."""
+    stmt = (
+        select(Incident)
+        .options(joinedload(Incident.reports))
+        .where(Incident.id == incident_id)
+    )
+    return db.execute(stmt).unique().scalars().first()
+
+
+def requeue_manual_review_incident(db: Session, incident_id: uuid.UUID) -> bool:
+    """Allow an authority-requested fresh analysis only from manual review."""
+    result = db.execute(
+        update(Incident)
+        .where(
+            Incident.id == incident_id,
+            Incident.status == IncidentStatus.PENDING_REVIEW.value,
+            Incident.needs_manual_review.is_(True),
+        )
+        .values(
+            status=IncidentStatus.SUBMITTED.value,
+            needs_manual_review=False,
+            analysis_attempts=0,
+        )
+    )
+    return result.rowcount == 1
+
+
+def claim_incident_for_analysis(db: Session, incident_id: uuid.UUID, *, max_attempts: int) -> bool:
+    """Atomically claim one eligible incident without a read-then-write race."""
+    result = db.execute(
+        update(Incident)
+        .where(
+            Incident.id == incident_id,
+            Incident.status == IncidentStatus.SUBMITTED.value,
+            Incident.analysis_attempts < max_attempts,
+        )
+        .values(
+            status=IncidentStatus.ANALYZING.value,
+            analysis_attempts=Incident.analysis_attempts + 1,
+        )
+    )
+    return result.rowcount == 1
+
+
+def load_analysis_input(
+    db: Session, incident_id: uuid.UUID
+) -> tuple[str, int | None, str | None] | None:
+    """Load only the report fields permitted to enter the AI engine."""
+    stmt = (
+        select(Report.description, Report.people_count, Report.location_text)
+        .where(Report.incident_id == incident_id)
+        .order_by(Report.created_at.asc())
+        .limit(1)
+    )
+    row = db.execute(stmt).one_or_none()
+    return None if row is None else (row[0], row[1], row[2])
+
+
+def finalize_incident_analysis(
+    db: Session,
+    *,
+    incident_id: uuid.UUID,
+    hazard_types: list[str] | None,
+    urgency: str | None,
+    risk_flags: list[str] | None,
+    required_resources: dict[str, Any] | None,
+    summary: str | None,
+    needs_manual_review: bool,
+) -> bool:
+    """Move ANALYZING to PENDING_REVIEW only if this worker still owns the state."""
+    values: dict[str, Any] = {
+        "status": IncidentStatus.PENDING_REVIEW.value,
+        "needs_manual_review": needs_manual_review,
+    }
+    if hazard_types is not None:
+        values.update(
+            {
+                "hazard_types": hazard_types,
+                "urgency": urgency,
+                "risk_flags": risk_flags or [],
+                "required_resources": required_resources or {},
+                "summary": summary,
+            }
+        )
+    result = db.execute(
+        update(Incident)
+        .where(Incident.id == incident_id, Incident.status == IncidentStatus.ANALYZING.value)
+        .values(**values)
+    )
+    return result.rowcount == 1
 
 
 # ── Reports ───────────────────────────────────────────────────────────────────

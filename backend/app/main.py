@@ -43,7 +43,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     Shutdown: nothing to clean up for a sync app.
     """
     configure_logging(level="DEBUG" if settings.ENV == "development" else "INFO")
-    # TODO(M1.4): run workflow.sweep.sweep_stuck_incidents() here
+    if settings.sweep_enabled:
+        from app.modules.workflow.sweep import sweep_stuck_incidents
+
+        sweep_stuck_incidents()
     yield
 
 

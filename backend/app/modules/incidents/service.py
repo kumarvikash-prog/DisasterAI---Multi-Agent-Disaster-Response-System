@@ -10,10 +10,16 @@ import uuid
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
-from app.modules.incidents.models import Report
-from app.modules.incidents.repository import get_report_by_id, list_reports_by_user_id
-from app.modules.incidents.schemas import ReportResponse
+from app.core.errors import ConflictError, NotFoundError
+from app.modules.incidents.models import Incident, Report
+from app.modules.incidents.repository import (
+    get_incident_for_authority,
+    get_report_by_id,
+    list_incidents_for_authority,
+    list_reports_by_user_id,
+    requeue_manual_review_incident,
+)
+from app.modules.incidents.schemas import AuthorityIncidentResponse, ReportResponse
 from app.shared.enums import IncidentStatus
 
 _CITIZEN_STATUS_MAP: dict[str, str] = {
@@ -87,3 +93,48 @@ def get_citizen_report(db: Session, report_id: uuid.UUID, user_id: uuid.UUID) ->
         raise NotFoundError(message="Report not found.")
 
     return build_report_response(report)
+
+
+def build_authority_incident_response(incident: Incident) -> AuthorityIncidentResponse:
+    """Convert one incident without exposing report identity or AI provider data."""
+    return AuthorityIncidentResponse(
+        id=incident.id,
+        code=incident.code,
+        status=incident.status,
+        hazard_types=incident.hazard_types,
+        urgency=incident.urgency,
+        risk_flags=incident.risk_flags,
+        required_resources=incident.required_resources,
+        summary=incident.summary,
+        people_count=incident.people_count,
+        location_text=incident.location_text,
+        needs_manual_review=incident.needs_manual_review,
+        analysis_attempts=incident.analysis_attempts,
+        created_at=incident.created_at,
+    )
+
+
+def list_authority_incidents(db: Session) -> list[AuthorityIncidentResponse]:
+    """Read the authority incident queue."""
+    return [build_authority_incident_response(i) for i in list_incidents_for_authority(db)]
+
+
+def get_authority_incident(db: Session, incident_id: uuid.UUID) -> AuthorityIncidentResponse:
+    """Read one authority-visible incident or return the standard 404."""
+    incident = get_incident_for_authority(db, incident_id)
+    if incident is None:
+        raise NotFoundError(message="Incident not found.")
+    return build_authority_incident_response(incident)
+
+
+def requeue_authority_analysis(db: Session, incident_id: uuid.UUID) -> None:
+    """Authorize only a manual-review incident for a fresh bounded analysis cycle."""
+    incident = get_incident_for_authority(db, incident_id)
+    if incident is None:
+        raise NotFoundError(message="Incident not found.")
+    if not requeue_manual_review_incident(db, incident_id):
+        raise ConflictError(
+            code="ANALYSIS_NOT_ELIGIBLE",
+            message="Only manual-review incidents pending review can be reanalyzed.",
+        )
+    db.commit()

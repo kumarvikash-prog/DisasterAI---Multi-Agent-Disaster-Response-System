@@ -16,6 +16,10 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
+
+# Add backend directory to sys.path so app can be imported directly
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost/test_db")
 

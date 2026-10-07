@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     LLM_RPM: int = Field(default=8, description="Max LLM requests per minute.")
     LLM_MAX_CONCURRENCY: int = Field(default=2)
     LLM_TIMEOUT_S: int = Field(default=30, description="Seconds before an LLM call is aborted.")
+    SWEEP_ENABLED: bool | None = Field(
+        default=None,
+        description="Enable stale-analysis recovery; defaults to enabled only in production.",
+    )
+    SWEEP_STALE_MINUTES: int = Field(default=5, ge=1)
+    MAX_ANALYSIS_ATTEMPTS: int = Field(default=3, ge=1)
 
     # ── Request / Body limits ─────────────────────────────────────────────────
     # 102400 = exactly 100 KiB; enforced by streaming byte count in middleware.
@@ -127,6 +133,11 @@ class Settings(BaseSettings):
     def docs_enabled(self) -> bool:
         """Docs UI is available in all environments except production."""
         return self.ENV != "production"
+
+    @property
+    def sweep_enabled(self) -> bool:
+        """Use explicit configuration when supplied, otherwise production-only recovery."""
+        return self.ENV == "production" if self.SWEEP_ENABLED is None else self.SWEEP_ENABLED
 
     def __repr__(self) -> str:
         """Never expose secrets in repr/logs."""

@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from app.modules.auth.router import router as auth_router
 from app.modules.health import router as health_router
 from app.modules.hospitals.router import router as hospitals_router
+from app.modules.incidents.authority_router import router as incidents_router
 from app.modules.incidents.router import router as reports_router
 from app.modules.resources.router import router as resources_router
 
@@ -22,4 +23,4 @@ api_router.include_router(auth_router, prefix="/auth", tags=["auth"])
 api_router.include_router(resources_router, prefix="/resources", tags=["resources"])
 api_router.include_router(hospitals_router, prefix="/hospitals", tags=["hospitals"])
 api_router.include_router(reports_router, prefix="/reports", tags=["reports"])
-# TODO(M1.3+): api_router.include_router(incidents_router, prefix="/incidents", tags=["incidents"])
+api_router.include_router(incidents_router, prefix="/incidents", tags=["incidents"])

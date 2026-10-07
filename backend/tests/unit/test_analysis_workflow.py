@@ -124,3 +124,21 @@ def test_second_worker_cannot_claim_an_already_analyzing_incident(db_session: Se
         assert run_analysis(incident_id, session_factory=lambda: db_session) is True
         assert run_analysis(incident_id, session_factory=lambda: db_session) is False
     assert db_session.execute(select(AIAnalysis)).scalars().all().__len__() == 1
+
+
+def test_graph_initialization_exception_is_persisted_as_manual_review(db_session: Session) -> None:
+    incident = _incident_with_report(db_session)
+    incident_id = incident.id
+    with patch(
+        "app.modules.workflow.run_analysis.analyze_report",
+        side_effect=RuntimeError("provider init"),
+    ):
+        assert run_analysis(incident_id, session_factory=lambda: db_session) is True
+
+    db_session.expire_all()
+    updated = db_session.get(type(incident), incident_id)
+    assert updated.status == IncidentStatus.PENDING_REVIEW.value
+    assert updated.needs_manual_review is True
+    analysis = db_session.execute(select(AIAnalysis)).scalar_one()
+    assert analysis.status == AnalysisStatus.FAILED.value
+    assert analysis.error_code == "AI_INITIALIZATION_FAILED"

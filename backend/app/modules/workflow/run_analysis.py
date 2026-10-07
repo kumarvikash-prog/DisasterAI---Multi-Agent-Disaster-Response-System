@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from app.modules.incidents.repository import (
 from app.shared.enums import ActorType, AnalysisStatus, AuditAction
 
 SessionFactory = Callable[[], Session]
+logger = logging.getLogger(__name__)
 
 
 def _provider_metadata() -> tuple[str, str]:
@@ -37,6 +39,10 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
     incident.  A false result is a safe no-op caused by a competing worker,
     missing input, an exhausted attempt budget, or a stale final state.
     """
+    logger.info(
+        "analysis_run_entered",
+        extra={"event": "analysis_run_entered", "incident_id": str(incident_id)},
+    )
     # Phase A: a short transaction claims the work and records its start.
     claim_session = session_factory()
     try:
@@ -46,8 +52,16 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             max_attempts=settings.MAX_ANALYSIS_ATTEMPTS,
         )
         if not claimed:
+            logger.info(
+                "analysis_claim_not_acquired",
+                extra={"event": "analysis_claim_not_acquired", "incident_id": str(incident_id)},
+            )
             claim_session.rollback()
             return False
+        logger.info(
+            "analysis_claim_acquired",
+            extra={"event": "analysis_claim_acquired", "incident_id": str(incident_id)},
+        )
         record_audit(
             claim_session,
             actor_type=ActorType.SYSTEM,
@@ -58,7 +72,15 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             details={"attempt_started": True},
         )
         claim_session.commit()
+        logger.info(
+            "analysis_claim_persisted",
+            extra={"event": "analysis_claim_persisted", "incident_id": str(incident_id)},
+        )
     except Exception:
+        logger.exception(
+            "analysis_claim_failed",
+            extra={"event": "analysis_claim_failed", "incident_id": str(incident_id)},
+        )
         claim_session.rollback()
         raise
     finally:
@@ -70,6 +92,14 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
         analysis_input = load_analysis_input(input_session, incident_id)
     finally:
         input_session.close()
+    logger.info(
+        "analysis_input_loaded",
+        extra={
+            "event": "analysis_input_loaded",
+            "incident_id": str(incident_id),
+            "input_found": analysis_input is not None,
+        },
+    )
 
     started = time.monotonic()
     if analysis_input is None:
@@ -80,16 +110,57 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
         }
     else:
         description, people_count, location_text = analysis_input
-        graph_result = dict(analyze_report(
-            description=description,
-            people_count=people_count,
-            location_text=location_text,
-        ))
+        logger.info(
+            "analysis_graph_started",
+            extra={"event": "analysis_graph_started", "incident_id": str(incident_id)},
+        )
+        try:
+            graph_result = dict(
+                analyze_report(
+                    description=description,
+                    people_count=people_count,
+                    location_text=location_text,
+                )
+            )
+        except Exception as exc:
+            # Graph construction/provider initialization errors previously escaped
+            # after the claim commit and left an incident stale until the sweep.
+            logger.exception(
+                "analysis_graph_failed",
+                extra={
+                    "event": "analysis_graph_failed",
+                    "incident_id": str(incident_id),
+                    "exception_type": type(exc).__name__,
+                },
+            )
+            graph_result = {
+                "route": "failure",
+                "error_code": "AI_INITIALIZATION_FAILED",
+                "input_snapshot": {
+                    "text_length": len(description),
+                    "people_count": people_count,
+                    "suspicious_input": False,
+                },
+            }
     latency_ms = round((time.monotonic() - started) * 1000)
+    logger.info(
+        "analysis_graph_completed",
+        extra={
+            "event": "analysis_graph_completed",
+            "incident_id": str(incident_id),
+            "route": graph_result.get("route"),
+            "error_code": graph_result.get("error_code"),
+            "latency_ms": latency_ms,
+        },
+    )
 
     # Phase C: guarded, short persistence transaction.  It cannot overwrite a moved incident.
     persist_session = session_factory()
     try:
+        logger.info(
+            "analysis_persistence_started",
+            extra={"event": "analysis_persistence_started", "incident_id": str(incident_id)},
+        )
         provider, model = _provider_metadata()
         input_snapshot = graph_result.get("input_snapshot", {})
         if not isinstance(input_snapshot, dict):
@@ -126,6 +197,13 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             error_code = str(graph_result.get("error_code") or "ANALYSIS_FAILED")
             audit_action = AuditAction.ANALYSIS_FAILED
         if not finalized:
+            logger.warning(
+                "analysis_persistence_state_conflict",
+                extra={
+                    "event": "analysis_persistence_state_conflict",
+                    "incident_id": str(incident_id),
+                },
+            )
             persist_session.rollback()
             return False
 
@@ -158,8 +236,22 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             },
         )
         persist_session.commit()
+        logger.info(
+            "analysis_persistence_completed",
+            extra={
+                "event": "analysis_persistence_completed",
+                "incident_id": str(incident_id),
+                "final_status": "PENDING_REVIEW",
+                "analysis_status": analysis_status.value,
+                "error_code": error_code,
+            },
+        )
         return True
     except Exception:
+        logger.exception(
+            "analysis_persistence_failed",
+            extra={"event": "analysis_persistence_failed", "incident_id": str(incident_id)},
+        )
         persist_session.rollback()
         raise
     finally:

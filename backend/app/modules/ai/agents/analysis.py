@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,8 @@ from pydantic import ValidationError
 from app.modules.ai.limiter import CircuitBreaker, LLMLimiter
 from app.modules.ai.llm import FakeProviderError, StructuredChatModel, get_chat_model
 from app.modules.ai.schemas import AnalysisOutput
+
+logger = logging.getLogger(__name__)
 
 PROMPT_VERSION = "analysis_v1"
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
@@ -124,6 +127,7 @@ class AnalysisAgent:
             "suspicious_input": report.suspicious_input,
         }
         if not self._breaker.allow_request():
+            logger.warning("ai_circuit_open", extra={"event": "ai_circuit_open"})
             return AnalysisResult(None, "CIRCUIT_OPEN", snapshot)
 
         prompt = _prompt_for(report, analysis_input)
@@ -131,26 +135,63 @@ class AnalysisAgent:
         provider_attempts = 0
         while True:
             try:
+                logger.info(
+                    "ai_provider_call_started",
+                    extra={
+                        "event": "ai_provider_call_started",
+                        "provider_attempt": provider_attempts + 1,
+                        "validation_attempt": validation_attempts + 1,
+                    },
+                )
                 with self._limiter.slot():
                     response = self._model.invoke(prompt)
                 output = _coerce_output(response)
             except ValidationError:
                 validation_attempts += 1
                 if validation_attempts <= self._validation_retries:
+                    logger.warning(
+                        "ai_output_validation_retry",
+                        extra={
+                            "event": "ai_output_validation_retry",
+                            "attempt": validation_attempts,
+                        },
+                    )
                     continue
+                logger.warning("ai_output_invalid", extra={"event": "ai_output_invalid"})
                 return AnalysisResult(None, "INVALID_OUTPUT", snapshot)
             except (json.JSONDecodeError, ValueError):
                 validation_attempts += 1
                 if validation_attempts <= self._validation_retries:
+                    logger.warning(
+                        "ai_output_parse_retry",
+                        extra={"event": "ai_output_parse_retry", "attempt": validation_attempts},
+                    )
                     continue
+                logger.warning("ai_output_invalid", extra={"event": "ai_output_invalid"})
                 return AnalysisResult(None, "INVALID_OUTPUT", snapshot)
             except Exception as exc:  # Provider SDK exception details are never logged here.
                 self._breaker.record_failure()
                 provider_attempts += 1
                 error_code = _provider_error_code(exc)
+                logger.warning(
+                    "ai_provider_call_failed",
+                    extra={
+                        "event": "ai_provider_call_failed",
+                        "error_code": error_code,
+                        "exception_type": type(exc).__name__,
+                        "provider_attempt": provider_attempts,
+                    },
+                )
                 if provider_attempts <= self._provider_retries and self._breaker.allow_request():
                     continue
                 return AnalysisResult(None, error_code, snapshot)
             else:
                 self._breaker.record_success()
+                logger.info(
+                    "ai_provider_call_completed",
+                    extra={
+                        "event": "ai_provider_call_completed",
+                        "provider_attempt": provider_attempts + 1,
+                    },
+                )
                 return AnalysisResult(output, None, snapshot)

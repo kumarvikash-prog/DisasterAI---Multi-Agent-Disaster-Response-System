@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 
 import pytest
@@ -243,3 +244,12 @@ def test_graph_has_database_free_success_and_failure_paths() -> None:
     failure = failure_graph.invoke({"description": "gibberish 😵"})
     assert failure["route"] == "failure"
     assert failure["error_code"] == "INVALID_OUTPUT"
+
+
+def test_analysis_agent_accepts_provider_json_text_without_tool_schema_binding() -> None:
+    payload = valid_output()
+    model = FakeChatModel([json.dumps(payload)])
+    result = make_agent(model).analyze(AnalysisInput("Fire reported in a warehouse."))
+    assert result.succeeded
+    assert result.output is not None
+    assert result.output.hazard_types == [HazardType.FIRE]

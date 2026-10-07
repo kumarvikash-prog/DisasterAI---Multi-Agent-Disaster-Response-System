@@ -5,6 +5,7 @@ Citizen-facing endpoints for submitting and tracking disaster reports.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated, Any
 
@@ -22,6 +23,7 @@ from app.modules.workflow.run_analysis import run_analysis
 from app.modules.workflow.submit_report import submit_report_workflow
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # In-memory sliding-window rate limiter (5 submissions per hour per user)
 _report_limiter = RateLimiter(
@@ -67,6 +69,10 @@ def submit_report(
     )
     # The workflow committed before returning, so the worker can safely read the incident.
     background_tasks.add_task(run_analysis, response.incident_id)
+    logger.info(
+        "analysis_task_scheduled",
+        extra={"event": "analysis_task_scheduled", "incident_id": str(response.incident_id)},
+    )
     return response
 
 

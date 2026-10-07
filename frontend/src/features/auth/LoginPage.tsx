@@ -79,76 +79,86 @@ export function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.card}>
-        <div className={styles.logo}>
-          <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
+      <div className={styles.container}>
+        <div className={styles.heroSection}>
+          <img
+            src="/favicon.png"
+            alt="DisasterAI Emergency Response System"
+            className={styles.heroEmblem}
+          />
         </div>
-        <h1 className={styles.title}>Sign in to DisasterAI</h1>
 
-        {isWaking && (
-          <div className={styles.banner} data-variant="info">
-            ⏳ Waking the server… this may take up to 60 seconds.
+        <div className={styles.card}>
+          <div className={styles.logo}>
+            <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
           </div>
-        )}
-        {cookiesBlocked && (
-          <div className={styles.banner} data-variant="error">
-            Your browser is blocking cookies for this site. Auth requires cookies — please check
-            your privacy settings.
-          </div>
-        )}
-        {serverError && (
-          <div className={styles.banner} data-variant="error">
-            {serverError}
-          </div>
-        )}
+          <h1 className={styles.title}>Sign in to DisasterAI</h1>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className={styles.form}>
-          <div className={styles.field}>
-            <label htmlFor="login-email" className={styles.label}>
-              Email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              className={styles.input}
-              data-invalid={!!errors.email}
-              {...register("email")}
-            />
-            {errors.email && <p className={styles.fieldError}>{errors.email.message}</p>}
-          </div>
+          {isWaking && (
+            <div className={styles.banner} data-variant="info">
+              ⏳ Waking the server… this may take up to 60 seconds.
+            </div>
+          )}
+          {cookiesBlocked && (
+            <div className={styles.banner} data-variant="error">
+              Your browser is blocking cookies for this site. Auth requires cookies — please check
+              your privacy settings.
+            </div>
+          )}
+          {serverError && (
+            <div className={styles.banner} data-variant="error">
+              {serverError}
+            </div>
+          )}
 
-          <div className={styles.field}>
-            <label htmlFor="login-password" className={styles.label}>
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              className={styles.input}
-              data-invalid={!!errors.password}
-              {...register("password")}
-            />
-            {errors.password && <p className={styles.fieldError}>{errors.password.message}</p>}
-          </div>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className={styles.form}>
+            <div className={styles.field}>
+              <label htmlFor="login-email" className={styles.label}>
+                Email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                className={styles.input}
+                data-invalid={!!errors.email}
+                {...register("email")}
+              />
+              {errors.email && <p className={styles.fieldError}>{errors.email.message}</p>}
+            </div>
 
-          <button
-            id="login-submit"
-            type="submit"
-            className={styles.submitBtn}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
+            <div className={styles.field}>
+              <label htmlFor="login-password" className={styles.label}>
+                Password
+              </label>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                className={styles.input}
+                data-invalid={!!errors.password}
+                {...register("password")}
+              />
+              {errors.password && <p className={styles.fieldError}>{errors.password.message}</p>}
+            </div>
 
-        <p className={styles.switchLink}>
-          Don&apos;t have an account?{" "}
-          <Link to="/register" id="go-to-register">
-            Create one
-          </Link>
-        </p>
+            <button
+              id="login-submit"
+              type="submit"
+              className={styles.submitBtn}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+
+          <p className={styles.switchLink}>
+            Don&apos;t have an account?{" "}
+            <Link to="/register" id="go-to-register">
+              Create one
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

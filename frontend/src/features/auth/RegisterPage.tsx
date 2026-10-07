@@ -75,11 +75,20 @@ export function RegisterPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.card}>
-        <div className={styles.logo}>
-          <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
+      <div className={styles.container}>
+        <div className={styles.heroSection}>
+          <img
+            src="/favicon.png"
+            alt="DisasterAI Emergency Response System"
+            className={styles.heroEmblem}
+          />
         </div>
-        <h1 className={styles.title}>Create your account</h1>
+
+        <div className={styles.card}>
+          <div className={styles.logo}>
+            <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
+          </div>
+          <h1 className={styles.title}>Create your account</h1>
         <p className={styles.subtitle}>Report emergencies and track their status.</p>
 
         {isWaking && (
@@ -164,5 +173,6 @@ export function RegisterPage() {
         </p>
       </div>
     </div>
-  );
+  </div>
+);
 }

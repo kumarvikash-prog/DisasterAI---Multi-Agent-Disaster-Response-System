@@ -11,18 +11,48 @@
   box-sizing: border-box;
 }
 
+.container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4.5rem;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.heroSection {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 500px;
+}
+
+.heroEmblem {
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 20px 45px rgba(37, 99, 235, 0.22));
+  transition: transform 0.3s ease;
+}
+
+.heroEmblem:hover {
+  transform: scale(1.02);
+}
+
 .card {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #172033;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 1.25rem;
-  padding: 2.5rem 2rem;
+  padding: 2.5rem 2.25rem;
   width: 100%;
   max-width: 420px;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 20px 60px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+    0 25px 50px -12px rgba(15, 23, 42, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
 }
 
 .logo {
@@ -35,8 +65,8 @@
 }
 
 .logoImg {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
   display: inline-block;
 }
@@ -45,14 +75,14 @@
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
-  color: #f1f5f9;
+  color: #f8fafc;
   text-align: center;
   margin: 0 0 0.25rem;
 }
 
 .subtitle {
   font-size: 0.875rem;
-  color: #64748b;
+  color: #94a3b8;
   text-align: center;
   margin: 0 0 1.5rem;
 }
@@ -61,13 +91,13 @@
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .label {
@@ -78,12 +108,12 @@
 }
 
 .input {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.6rem;
-  color: #f1f5f9;
+  background: #1e293b;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  color: #f8fafc;
   font-size: 0.9375rem;
-  padding: 0.6rem 0.85rem;
+  padding: 0.65rem 0.85rem;
   transition:
     border-color 0.2s,
     box-shadow 0.2s;
@@ -94,7 +124,7 @@
 
 .input:focus {
   border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
 }
 
 .input[data-invalid="true"] {
@@ -102,7 +132,7 @@
 }
 
 .input::placeholder {
-  color: #475569;
+  color: #64748b;
 }
 
 .fieldError {
@@ -113,31 +143,31 @@
 
 .hint {
   font-size: 0.75rem;
-  color: #475569;
+  color: #64748b;
   margin: 0;
 }
 
 .submitBtn {
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  background: #3b82f6;
   border: none;
-  border-radius: 0.6rem;
+  border-radius: 0.5rem;
   color: #fff;
   cursor: pointer;
   font-size: 0.9375rem;
   font-weight: 600;
-  padding: 0.7rem 1rem;
+  padding: 0.75rem 1rem;
   transition:
-    opacity 0.2s,
+    background-color 0.2s,
     transform 0.1s;
   margin-top: 0.5rem;
 }
 
 .submitBtn:hover:not(:disabled) {
-  opacity: 0.9;
+  background: #2563eb;
 }
 
 .submitBtn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.99);
 }
 
 .submitBtn:disabled {
@@ -146,7 +176,7 @@
 }
 
 .banner {
-  border-radius: 0.6rem;
+  border-radius: 0.5rem;
   font-size: 0.8125rem;
   margin-top: 1rem;
   padding: 0.65rem 0.9rem;
@@ -154,20 +184,20 @@
 }
 
 .banner[data-variant="error"] {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
   color: #fca5a5;
 }
 
 .banner[data-variant="info"] {
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.25);
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
   color: #93c5fd;
 }
 
 .switchLink {
   font-size: 0.8125rem;
-  color: #64748b;
+  color: #94a3b8;
   text-align: center;
   margin: 1.25rem 0 0;
 }
@@ -179,6 +209,22 @@
 }
 
 .switchLink a:hover {
-  color: #93c5fd;
   text-decoration: underline;
 }
+
+/* Responsive adjustments */
+@media (max-width: 960px) {
+  .container {
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+
+  .heroSection {
+    max-width: 320px;
+  }
+
+  .heroEmblem {
+    max-width: 260px;
+  }
+}
+

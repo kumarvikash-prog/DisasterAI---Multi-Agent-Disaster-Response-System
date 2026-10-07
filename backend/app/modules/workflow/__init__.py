@@ -1,2 +1,5 @@
 """Workflow module public API."""
-# TODO(M1.3+): export use-case functions
+
+from app.modules.workflow.submit_report import submit_report_workflow
+
+__all__ = ["submit_report_workflow"]

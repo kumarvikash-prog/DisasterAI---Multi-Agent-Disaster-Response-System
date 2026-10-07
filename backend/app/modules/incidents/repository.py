@@ -9,11 +9,10 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session, joinedload
 
 from app.modules.incidents.models import Incident, Report
-from app.modules.incidents.service import format_incident_code, generate_incident_code
 from app.shared.enums import IncidentStatus
 
 # ── Incidents ─────────────────────────────────────────────────────────────────
@@ -43,9 +42,12 @@ def create_incident(
     """
     if code is None:
         try:
-            code = generate_incident_code(db)
+            seq_val = db.execute(text("SELECT nextval('incident_code_seq')")).scalar_one()
+            code = f"INC-{int(seq_val):06d}"
         except Exception:
-            code = format_incident_code(1)
+            # Fallback for SQLite in offline unit tests where PostgreSQL sequence is absent
+            count = db.execute(select(func.count()).select_from(Incident)).scalar_one() or 0
+            code = f"INC-{int(count) + 1:06d}"
 
     kwargs: dict[str, Any] = {
         "code": code,
@@ -117,7 +119,8 @@ def create_report(
 
 def get_report_by_id(db: Session, report_id: uuid.UUID) -> Report | None:
     """Return a report by primary key, or None."""
-    return db.get(Report, report_id)
+    stmt = select(Report).options(joinedload(Report.incident)).where(Report.id == report_id)
+    return db.execute(stmt).scalars().first()
 
 
 def get_report_by_user_and_idempotency_key(
@@ -126,9 +129,13 @@ def get_report_by_user_and_idempotency_key(
     idempotency_key: uuid.UUID,
 ) -> Report | None:
     """Lookup an existing report by user and idempotency key for idempotent submissions."""
-    stmt = select(Report).where(
-        Report.user_id == user_id,
-        Report.idempotency_key == idempotency_key,
+    stmt = (
+        select(Report)
+        .options(joinedload(Report.incident))
+        .where(
+            Report.user_id == user_id,
+            Report.idempotency_key == idempotency_key,
+        )
     )
     return db.execute(stmt).scalars().first()
 
@@ -147,5 +154,10 @@ def list_reports_by_user_id(
     user_id: uuid.UUID,
 ) -> Sequence[Report]:
     """Return all reports submitted by a citizen, ordered by newest first."""
-    stmt = select(Report).where(Report.user_id == user_id).order_by(Report.created_at.desc())
+    stmt = (
+        select(Report)
+        .options(joinedload(Report.incident))
+        .where(Report.user_id == user_id)
+        .order_by(Report.created_at.desc())
+    )
     return db.execute(stmt).scalars().all()

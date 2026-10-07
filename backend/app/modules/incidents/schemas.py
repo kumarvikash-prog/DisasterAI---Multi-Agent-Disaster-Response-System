@@ -1,0 +1,74 @@
+"""Pydantic schemas for the incidents and citizen reporting module."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class ReportCreate(BaseModel):
+    """POST /reports request body."""
+
+    model_config = {"extra": "forbid"}
+
+    description: str = Field(..., description="Report description (10-2000 chars after trimming)")
+    latitude: float = Field(..., ge=-90.0, le=90.0, description="Latitude between -90 and 90")
+    longitude: float = Field(..., ge=-180.0, le=180.0, description="Longitude between -180 and 180")
+    people_count: int | None = Field(
+        default=None,
+        description="Optional people affected (0 to 100,000). None if blank, preserved if 0.",
+    )
+    location_text: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Optional human-readable landmark or address.",
+    )
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, v: str) -> str:
+        trimmed = v.strip()
+        if len(trimmed) < 10:
+            raise ValueError("Description must be at least 10 characters (excluding whitespace).")
+        if len(trimmed) > 2000:
+            raise ValueError("Description must not exceed 2000 characters.")
+        return trimmed
+
+    @field_validator("people_count", mode="before")
+    @classmethod
+    def validate_people_count(cls, v: Any) -> int | None:
+        if v is None or v == "":
+            return None
+        if isinstance(v, float) and not v.is_integer():
+            raise ValueError("People count must be an integer, not a decimal.")
+        if isinstance(v, str) and "." in v:
+            raise ValueError("People count must be an integer, not a decimal.")
+        try:
+            val = int(v)
+        except (ValueError, TypeError):
+            raise ValueError("People count must be an integer.") from None
+
+        if val < 0 or val > 100_000:
+            raise ValueError("People count must be between 0 and 100,000.")
+        return val
+
+
+class ReportResponse(BaseModel):
+    """Citizen-visible report representation with incident linkage."""
+
+    id: uuid.UUID
+    incident_id: uuid.UUID
+    incident_code: str
+    status: str
+    citizen_status: str
+    description: str
+    people_count: int | None = None
+    latitude: float
+    longitude: float
+    location_text: str | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

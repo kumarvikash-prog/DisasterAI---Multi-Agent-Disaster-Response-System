@@ -112,8 +112,11 @@ async function request<T>(
 
 export const apiClient = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
-  put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
-  patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
+  post: <T>(path: string, body?: unknown, extraHeaders?: Record<string, string>) =>
+    request<T>("POST", path, body, extraHeaders),
+  put: <T>(path: string, body?: unknown, extraHeaders?: Record<string, string>) =>
+    request<T>("PUT", path, body, extraHeaders),
+  patch: <T>(path: string, body?: unknown, extraHeaders?: Record<string, string>) =>
+    request<T>("PATCH", path, body, extraHeaders),
   delete: <T>(path: string) => request<T>("DELETE", path),
 };

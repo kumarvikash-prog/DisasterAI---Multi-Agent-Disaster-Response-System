@@ -76,7 +76,9 @@ export function RegisterPage() {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <div className={styles.logo}>🚨</div>
+        <div className={styles.logo}>
+          <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
+        </div>
         <h1 className={styles.title}>Create your account</h1>
         <p className={styles.subtitle}>Report emergencies and track their status.</p>
 

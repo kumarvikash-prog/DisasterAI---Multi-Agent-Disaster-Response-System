@@ -80,7 +80,9 @@ export function LoginPage() {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <div className={styles.logo}>🚨</div>
+        <div className={styles.logo}>
+          <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
+        </div>
         <h1 className={styles.title}>Sign in to DisasterAI</h1>
 
         {isWaking && (

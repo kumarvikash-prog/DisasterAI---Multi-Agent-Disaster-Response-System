@@ -32,7 +32,23 @@ export function StatusPage() {
         padding: "2rem",
       }}
     >
-      <h1 style={{ fontSize: "2rem", fontWeight: 700, margin: 0 }}>🚨 DisasterAI</h1>
+      <h1
+        style={{
+          fontSize: "2rem",
+          fontWeight: 700,
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+        }}
+      >
+        <img
+          src="/favicon.png"
+          alt="DisasterAI logo"
+          style={{ width: 32, height: 32, objectFit: "contain" }}
+        />
+        <span>DisasterAI</span>
+      </h1>
 
       <div
         style={{

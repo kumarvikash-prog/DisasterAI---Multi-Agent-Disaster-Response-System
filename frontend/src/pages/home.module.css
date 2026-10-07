@@ -29,6 +29,9 @@
   font-weight: 700;
   color: #f1f5f9;
   letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .headerRight {

@@ -20,7 +20,10 @@ export function CitizenHomePage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <span className={styles.brand}>🚨 DisasterAI</span>
+        <span className={styles.brand}>
+          <img src="/favicon.png" alt="DisasterAI logo" style={{ width: 22, height: 22, objectFit: "contain" }} />
+          <span>DisasterAI</span>
+        </span>
         <div className={styles.headerRight}>
           <span className={styles.userName}>{user?.name}</span>
           <button id="citizen-logout" className={styles.logoutBtn} onClick={handleLogout}>

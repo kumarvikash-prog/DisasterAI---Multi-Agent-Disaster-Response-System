@@ -16,7 +16,7 @@ export function AuthorityLayout() {
       <header className={styles.header}>
         <div className={styles.headerLeft}>
           <NavLink to="/authority" className={styles.brand}>
-            <span>🚨</span>
+            <img src="/favicon.png" alt="DisasterAI logo" style={{ width: 22, height: 22, objectFit: "contain" }} />
             <span>DisasterAI</span>
           </NavLink>
 

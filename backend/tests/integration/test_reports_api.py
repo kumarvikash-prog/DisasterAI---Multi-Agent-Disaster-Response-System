@@ -249,8 +249,7 @@ def test_submit_report_idempotency_scoped_to_user(
     db_session: Session,
     test_users: dict[str, User],
 ) -> None:
-    """Idempotency-Key is scoped to the user; another user with same key creates their own report.
-    """
+    """Idempotency-Key is scoped to each user, so another user gets a new report."""
     citizen1 = test_users["citizen1"]
     citizen2 = test_users["citizen2"]
     shared_key = str(uuid.uuid4())

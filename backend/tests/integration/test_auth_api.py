@@ -17,8 +17,8 @@ Covers:
 from __future__ import annotations
 
 import uuid
+from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
-from typing import Generator
 from unittest.mock import MagicMock, patch
 
 import jwt
@@ -28,7 +28,6 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.security import encode_access_token, generate_opaque_token, hash_token
-
 
 # ── In-memory fake storage shared within a test ───────────────────────────────
 
@@ -496,7 +495,13 @@ def test_me_with_tampered_token_returns_401(auth_client: TestClient) -> None:
 
 def test_me_with_expired_token_returns_401(auth_client: TestClient) -> None:
     past = datetime.now(UTC) - timedelta(hours=1)
-    payload = {"sub": str(uuid.uuid4()), "role": "CITIZEN", "type": "access", "iat": past, "exp": past}
+    payload = {
+        "sub": str(uuid.uuid4()),
+        "role": "CITIZEN",
+        "type": "access",
+        "iat": past,
+        "exp": past,
+    }
     expired_token = jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
     r = auth_client.get(_ME_URL, cookies={"access_token": expired_token})
     assert r.status_code == 401

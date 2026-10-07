@@ -35,6 +35,7 @@ config.set_main_option("sqlalchemy.url", db_url)
 
 # ── Import the shared Base and all model modules so autogenerate sees them ────
 from app.core.db import Base  # noqa: E402
+from app.modules.ai.models import AIAnalysis  # noqa: F401, E402
 from app.modules.audit.models import AuditLog  # noqa: F401, E402
 from app.modules.hospitals.models import Hospital  # noqa: F401, E402
 from app.modules.incidents.models import Incident, Report  # noqa: F401, E402

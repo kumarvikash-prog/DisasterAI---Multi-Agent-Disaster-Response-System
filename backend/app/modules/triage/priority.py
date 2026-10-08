@@ -1,18 +1,12 @@
-"""Priority scoring — pure function, no I/O.
-
-Formula (§7.2):
-  score = round(100 × (0.35·hazard + 0.30·people + 0.25·urgency + 0.10·risk))
-
-Levels:  ≥75 CRITICAL · ≥50 HIGH · ≥25 MEDIUM · else LOW
-
-All weights and thresholds live in triage/rules.py and are tested with golden examples.
-"""
+"""Deterministic priority scoring for the pure M1.5 triage domain."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 from app.modules.triage.rules import (
+    HAZARD_MULTI_BONUS,
     HAZARD_WEIGHTS,
     LEVEL_THRESHOLDS,
     PEOPLE_LOG_DENOMINATOR,
@@ -26,56 +20,68 @@ from app.modules.triage.rules import (
 from app.shared.enums import HazardType, PriorityLevel, RiskFlag, Urgency
 
 
-def _hazard_factor(hazard_types: list[HazardType]) -> float:
-    """Compute the hazard factor: highest single weight + 0.05 per extra hazard (max 1.0)."""
-    if not hazard_types:
-        return HAZARD_WEIGHTS.get(HazardType.OTHER, 0.40)
+def _known_hazards(values: Sequence[HazardType | str]) -> set[HazardType]:
+    known: set[HazardType] = set()
+    for value in values:
+        try:
+            known.add(HazardType(value))
+        except ValueError:
+            continue
+    return known
 
-    max_weight = max(HAZARD_WEIGHTS.get(h, 0.40) for h in hazard_types)
-    extra_bonus = RISK_FLAG_STEP * (len(hazard_types) - 1)
-    return min(1.0, max_weight + extra_bonus)
+
+def _hazard_factor(hazard_types: Sequence[HazardType | str]) -> float:
+    """Highest known hazard plus 0.05 per additional distinct known hazard."""
+    hazards = _known_hazards(hazard_types)
+    if not hazards:
+        return HAZARD_WEIGHTS[HazardType.OTHER]
+    return min(
+        1.0,
+        max(HAZARD_WEIGHTS[hazard] for hazard in hazards) + HAZARD_MULTI_BONUS * (len(hazards) - 1),
+    )
 
 
 def _people_factor(people_count: int | None) -> float:
-    """Compute the people factor using a log10 scale.
-
-    null / 0 → 0.0
-    15 people → ~0.60
-    100 people → 1.0 (capped)
-    """
-    if not people_count:  # None or 0
+    if people_count is None or people_count <= 0:
         return 0.0
     return min(1.0, math.log10(1 + people_count) / math.log10(PEOPLE_LOG_DENOMINATOR))
 
 
-def _urgency_factor(urgency: Urgency | None) -> float:
-    """Compute the urgency factor; defaults to MEDIUM weight if not set."""
-    return URGENCY_WEIGHTS.get(urgency or Urgency.MEDIUM, 0.50)
+def _urgency_factor(urgency: Urgency | str | None) -> float:
+    try:
+        return URGENCY_WEIGHTS[Urgency(urgency or Urgency.MEDIUM)]
+    except ValueError:
+        return URGENCY_WEIGHTS[Urgency.MEDIUM]
 
 
-def _risk_factor(risk_flags: list[RiskFlag]) -> float:
-    """Compute the risk factor: 0.34 per flag, capped at 1.0."""
-    return min(1.0, RISK_FLAG_STEP * len(risk_flags))
+def _risk_factor(risk_flags: Sequence[RiskFlag | str]) -> float:
+    known: set[RiskFlag] = set()
+    for value in risk_flags:
+        try:
+            known.add(RiskFlag(value))
+        except ValueError:
+            continue
+    return min(1.0, RISK_FLAG_STEP * len(known))
 
 
 def compute_priority_score(
-    hazard_types: list[HazardType],
+    hazard_types: Sequence[HazardType | str],
     people_count: int | None,
-    urgency: Urgency | None,
-    risk_flags: list[RiskFlag],
+    urgency: Urgency | str | None,
+    risk_flags: Sequence[RiskFlag | str],
 ) -> int:
-    """Compute the 0–100 priority score from the four weighted factors."""
-    score = (
+    """Compute the bounded 0..100 M1.5 score without consulting an LLM."""
+    score = 100 * (
         WEIGHT_HAZARD * _hazard_factor(hazard_types)
         + WEIGHT_PEOPLE * _people_factor(people_count)
         + WEIGHT_URGENCY * _urgency_factor(urgency)
         + WEIGHT_RISK * _risk_factor(risk_flags)
     )
-    return round(100 * score)
+    return max(0, min(100, round(score)))
 
 
 def score_to_level(score: int) -> PriorityLevel:
-    """Map a numeric score to the corresponding priority level."""
+    """Map a numeric score to LOW, MEDIUM, HIGH, or CRITICAL."""
     if score >= LEVEL_THRESHOLDS[PriorityLevel.CRITICAL]:
         return PriorityLevel.CRITICAL
     if score >= LEVEL_THRESHOLDS[PriorityLevel.HIGH]:

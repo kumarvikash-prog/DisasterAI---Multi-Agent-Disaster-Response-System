@@ -1,39 +1,34 @@
-"""Allocation planning — pure function, no I/O.
-
-Input: incident location, required unit counts, available units, available hospitals.
-Output: a plan dict ready to be stored as ``recommendations.plan`` JSONB.
-
-See §7.4 for the full spec. Key points:
-  - Available units sorted by haversine distance; ties broken by call_sign ascending.
-  - ETAs use DEFAULT_SPEED_KMH and are flagged estimate=true.
-  - Hospital chosen only when ≥1 ambulance requested; nearest with available_beds ≥ 1.
-  - Units are NOT reserved here; reservation happens atomically in workflow/approve.py.
-"""
+"""Pure, deterministic resource allocation recommendations for M1.5."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.modules.triage.geo import haversine_km
-from app.modules.triage.rules import DEFAULT_SPEED_KMH, MIN_ETA_MINUTES
+from app.modules.triage.rules import DEFAULT_SPEED_KMH, MIN_ETA_MINUTES, clamp_counts
 from app.shared.enums import ResourceType
 
+SHORTFALL_WARNING = "SHORTFALL"
+NO_HOSPITAL_CAPACITY_WARNING = "NO_HOSPITAL_CAPACITY"
 
-@dataclass
+
+@dataclass(frozen=True)
 class AvailableUnit:
-    """Snapshot of a single available response unit."""
+    """A resource snapshot supplied by the later workflow/repository layer."""
 
     id: str
     type: ResourceType
     call_sign: str
     latitude: float
     longitude: float
+    is_available: bool = True
 
 
-@dataclass
+@dataclass(frozen=True)
 class AvailableHospital:
-    """Snapshot of a hospital with available capacity."""
+    """A hospital-capacity snapshot supplied by the later workflow layer."""
 
     id: str
     name: str
@@ -44,7 +39,7 @@ class AvailableHospital:
 
 @dataclass
 class AllocationPlan:
-    """Output of the allocation function."""
+    """A recommendation only; this type never reserves or dispatches resources."""
 
     units: list[dict[str, object]] = field(default_factory=list)
     hospital: dict[str, object] | None = None
@@ -52,87 +47,93 @@ class AllocationPlan:
     warnings: list[str] = field(default_factory=list)
 
 
-def _eta_minutes(distance_km: float) -> int:
-    """Compute estimated travel time in whole minutes (minimum MIN_ETA_MINUTES)."""
+def estimate_eta_minutes(distance_km: float) -> int:
+    """Return a straight-line estimated ETA, rounded up with a one-minute floor."""
     return max(MIN_ETA_MINUTES, math.ceil(distance_km / DEFAULT_SPEED_KMH * 60))
+
+
+def _unit_distance(incident_lat: float, incident_lng: float, unit: AvailableUnit) -> float:
+    return haversine_km(incident_lat, incident_lng, unit.latitude, unit.longitude)
 
 
 def compute_allocation(
     incident_lat: float,
     incident_lng: float,
-    required: dict[ResourceType, int],
-    available_units: list[AvailableUnit],
-    available_hospitals: list[AvailableHospital],
+    required: Mapping[ResourceType, int] | Mapping[str, int],
+    available_units: Sequence[AvailableUnit],
+    available_hospitals: Sequence[AvailableHospital],
 ) -> AllocationPlan:
-    """Compute a dispatch recommendation.
+    """Produce a deterministic allocation and hospital recommendation.
 
-    Args:
-        incident_lat, incident_lng: Incident location.
-        required: Desired unit counts per type (from LLM output after sanity clamping).
-        available_units: All currently AVAILABLE units (caller loads from DB before calling).
-        available_hospitals: All hospitals with available_beds ≥ 1.
-
-    Returns:
-        AllocationPlan with selected units, hospital, shortfall, and warnings.
+    Inputs are snapshots. This function does not write to a database, mutate an
+    input, reserve a resource, or change an incident's status.
     """
+    normalized_required = clamp_counts(required)
     plan = AllocationPlan()
-    ambulance_assigned = 0
 
-    for resource_type, count in required.items():
-        if count <= 0:
+    for resource_type in ResourceType:
+        count = normalized_required[resource_type]
+        if count == 0:
             continue
-
-        # Sort by distance (ascending), then call_sign (ascending) for determinism
-        candidates = sorted(
-            (u for u in available_units if u.type == resource_type),
-            key=lambda u: (
-                haversine_km(incident_lat, incident_lng, u.latitude, u.longitude),
-                u.call_sign,
-            ),
+        candidates = [
+            unit for unit in available_units if unit.is_available and unit.type == resource_type
+        ]
+        candidates.sort(
+            key=lambda unit: (
+                _unit_distance(incident_lat, incident_lng, unit),
+                unit.call_sign,
+                unit.id,
+            )
         )
-
         selected = candidates[:count]
         missing = count - len(selected)
-
-        if missing > 0:
+        if missing:
             plan.shortfall[resource_type.value] = missing
-            plan.warnings.append(
-                f"SHORTFALL: {missing} {resource_type.value}(s) requested but not available."
-            )
+            if SHORTFALL_WARNING not in plan.warnings:
+                plan.warnings.append(SHORTFALL_WARNING)
 
         for unit in selected:
-            distance_km = round(
-                haversine_km(incident_lat, incident_lng, unit.latitude, unit.longitude), 2
-            )
+            raw_distance_km = _unit_distance(incident_lat, incident_lng, unit)
             plan.units.append(
                 {
                     "id": unit.id,
                     "type": unit.type.value,
                     "call_sign": unit.call_sign,
-                    "distance_km": distance_km,
-                    "eta_minutes": _eta_minutes(distance_km),
+                    "distance_km": round(raw_distance_km, 2),
+                    "eta_minutes": estimate_eta_minutes(raw_distance_km),
                     "estimate": True,
                 }
             )
-            if resource_type == ResourceType.AMBULANCE:
-                ambulance_assigned += 1
 
-    # Hospital selection — only when ambulances are included
-    if ambulance_assigned > 0 and available_hospitals:
-        nearest = min(
-            available_hospitals,
-            key=lambda h: haversine_km(incident_lat, incident_lng, h.latitude, h.longitude),
-        )
-        distance_km = round(
-            haversine_km(incident_lat, incident_lng, nearest.latitude, nearest.longitude), 2
-        )
-        plan.hospital = {
-            "id": nearest.id,
-            "name": nearest.name,
-            "distance_km": distance_km,
-            "available_beds": nearest.available_beds,
-        }
-    elif ambulance_assigned > 0:
-        plan.warnings.append("NO_HOSPITAL_CAPACITY: No hospital with available beds found.")
+    if normalized_required[ResourceType.AMBULANCE] > 0:
+        hospitals = [hospital for hospital in available_hospitals if hospital.available_beds >= 1]
+        if hospitals:
+            hospitals.sort(
+                key=lambda hospital: (
+                    haversine_km(
+                        incident_lat,
+                        incident_lng,
+                        hospital.latitude,
+                        hospital.longitude,
+                    ),
+                    hospital.name,
+                    hospital.id,
+                )
+            )
+            selected_hospital = hospitals[0]
+            raw_distance_km = haversine_km(
+                incident_lat,
+                incident_lng,
+                selected_hospital.latitude,
+                selected_hospital.longitude,
+            )
+            plan.hospital = {
+                "id": selected_hospital.id,
+                "name": selected_hospital.name,
+                "distance_km": round(raw_distance_km, 2),
+                "available_beds": selected_hospital.available_beds,
+            }
+        else:
+            plan.warnings.append(NO_HOSPITAL_CAPACITY_WARNING)
 
     return plan

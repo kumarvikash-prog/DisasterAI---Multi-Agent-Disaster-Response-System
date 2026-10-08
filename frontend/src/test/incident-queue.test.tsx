@@ -157,7 +157,7 @@ describe("IncidentQueue Component", () => {
     expect(screen.getByText(/Fire Truck/i)).toBeInTheDocument();
   });
 
-  it("hydrates the form from saved values and preserves them when one field changes", async () => {
+  it("falls back to active recommendation requested counts and preserves them in a one-field edit", async () => {
     const onSaveTriage = vi.fn().mockResolvedValue(undefined);
     const incident: AuthorityIncident = {
       ...mockIncidents[2],
@@ -168,7 +168,7 @@ describe("IncidentQueue Component", () => {
       required_resources: {},
       priority_override_level: "CRITICAL",
       priority_override_reason: "People remain trapped.",
-      recommendation: {
+      activeRecommendation: {
         id: "rec-1",
         status: "ACTIVE",
         requested: {
@@ -223,6 +223,67 @@ describe("IncidentQueue Component", () => {
         priority_override_level: "CRITICAL",
         priority_override_reason: "People remain trapped.",
       });
+    });
+  });
+
+  it("preserves every active-plan resource count when only ambulance is edited", async () => {
+    const onSaveTriage = vi.fn().mockResolvedValue(undefined);
+    const incident: AuthorityIncident = {
+      ...mockIncidents[2],
+      required_resources: {
+        ambulance: 5,
+        fire_truck: 1,
+        rescue_team: 1,
+        medical_team: 0,
+      },
+      activeRecommendation: {
+        id: "rec-resource-preservation",
+        status: "ACTIVE",
+        requested: {
+          ambulance: 5,
+          fire_truck: 2,
+          rescue_team: 3,
+          medical_team: 3,
+        },
+        selected_units: [],
+        shortfalls: {},
+        warnings: [],
+        hospital: null,
+        rationale: "Saved active plan.",
+        source: "AI",
+        created_at: new Date().toISOString(),
+      },
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={onSaveTriage}
+        isSaving={false}
+        validationError=""
+      />
+    );
+
+    expect(screen.getByLabelText("Ambulance")).toHaveValue(5);
+    expect(screen.getByLabelText("Fire Truck")).toHaveValue(2);
+    expect(screen.getByLabelText("Rescue Team")).toHaveValue(3);
+    expect(screen.getByLabelText("Medical Team")).toHaveValue(3);
+
+    fireEvent.change(screen.getByLabelText("Ambulance"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save triage changes/i }));
+
+    await waitFor(() => {
+      expect(onSaveTriage).toHaveBeenCalledWith(incident, expect.objectContaining({
+        required_resources: {
+          ambulance: 4,
+          fire_truck: 2,
+          rescue_team: 3,
+          medical_team: 3,
+        },
+      }));
     });
   });
 });

@@ -15,19 +15,22 @@ type ResourceCounts = Record<ResourceType, number>;
 
 function getSavedResourceCounts(incident: AuthorityIncident | null): ResourceCounts {
   const incidentCounts = incident?.required_resources ?? {};
-  const recommendationCounts = incident?.recommendation?.requested ?? {};
+  const recommendationCounts = incident?.activeRecommendation?.requested ?? {};
 
+  // The active recommendation is the saved plan being reviewed. Incident-level
+  // values may still contain the earlier raw AI extraction, so only use them
+  // where the active plan has no value for that resource.
   return {
-    ambulance: incidentCounts.ambulance ?? recommendationCounts.ambulance ?? 0,
-    fire_truck: incidentCounts.fire_truck ?? recommendationCounts.fire_truck ?? 0,
-    rescue_team: incidentCounts.rescue_team ?? recommendationCounts.rescue_team ?? 0,
-    medical_team: incidentCounts.medical_team ?? recommendationCounts.medical_team ?? 0,
+    ambulance: recommendationCounts.ambulance ?? incidentCounts.ambulance ?? 0,
+    fire_truck: recommendationCounts.fire_truck ?? incidentCounts.fire_truck ?? 0,
+    rescue_team: recommendationCounts.rescue_team ?? incidentCounts.rescue_team ?? 0,
+    medical_team: recommendationCounts.medical_team ?? incidentCounts.medical_team ?? 0,
   };
 }
 
 function hasSavedResourceCounts(incident: AuthorityIncident): boolean {
   const incidentCounts = incident.required_resources;
-  const recommendationCounts = incident.recommendation?.requested ?? {};
+  const recommendationCounts = incident.activeRecommendation?.requested ?? {};
   return RESOURCE_TYPES.some(
     (resource) => incidentCounts[resource] !== undefined || recommendationCounts[resource] !== undefined,
   );
@@ -348,29 +351,29 @@ export function IncidentDetailModal({
             </div>
           </div>
 
-          {incident.recommendation && (
+          {incident.activeRecommendation && (
             <div className={styles.sectionGroup}>
               <div className={styles.sectionTitle}>Recommended plan</div>
               <div className={styles.resourceGrid}>
-                {Object.entries(incident.recommendation.requested).map(([resource, count]) => (
+                {Object.entries(incident.activeRecommendation.requested).map(([resource, count]) => (
                   <div key={resource} className={styles.resourceItem}>
                     <span className={styles.resourceName}>{formatResourceName(resource)}</span>
                     <span className={styles.resourceCount}>{count}</span>
                   </div>
                 ))}
               </div>
-              {incident.recommendation.selected_units.length > 0 ? (
+              {incident.activeRecommendation.selected_units.length > 0 ? (
                 <ul>
-                  {incident.recommendation.selected_units.map((unit) => (
+                  {incident.activeRecommendation.selected_units.map((unit) => (
                     <li key={unit.id}>
                       {unit.call_sign} — {unit.distance_km} km, ETA {unit.eta_minutes} min (estimated straight-line)
                     </li>
                   ))}
                 </ul>
               ) : <span className={styles.emptyNote}>No units selected.</span>}
-              <p>{incident.recommendation.hospital ? `Hospital: ${incident.recommendation.hospital.name} (${incident.recommendation.hospital.distance_km} km)` : "No hospital recommendation."}</p>
-              {incident.recommendation.warnings.map((warning) => <p key={warning} className={styles.riskChip}>⚠️ {warning}</p>)}
-              <div className={styles.summaryBox}>{incident.recommendation.rationale}</div>
+              <p>{incident.activeRecommendation.hospital ? `Hospital: ${incident.activeRecommendation.hospital.name} (${incident.activeRecommendation.hospital.distance_km} km)` : "No hospital recommendation."}</p>
+              {incident.activeRecommendation.warnings.map((warning) => <p key={warning} className={styles.riskChip}>⚠️ {warning}</p>)}
+              <div className={styles.summaryBox}>{incident.activeRecommendation.rationale}</div>
             </div>
           )}
 

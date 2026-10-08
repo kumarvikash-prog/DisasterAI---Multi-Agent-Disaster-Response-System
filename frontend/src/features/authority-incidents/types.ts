@@ -21,7 +21,8 @@ export interface AuthorityIncident {
   priority_override_reason?: string | null;
   effective_priority_level?: string | null;
   version?: number;
-  recommendation?: AuthorityRecommendation | null;
+  /** The current advisory plan, normalized from the authority API response. */
+  activeRecommendation?: AuthorityRecommendation | null;
   analysis_status?: string | null;
 }
 

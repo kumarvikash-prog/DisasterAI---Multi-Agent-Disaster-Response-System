@@ -286,4 +286,80 @@ describe("IncidentQueue Component", () => {
       }));
     });
   });
+
+  it("requires confirmation before approving and submits the active recommendation", async () => {
+    const onApprove = vi.fn().mockResolvedValue(true);
+    const incident: AuthorityIncident = {
+      ...mockIncidents[2],
+      needs_manual_review: false,
+      version: 4,
+      hazard_types: ["FIRE"],
+      activeRecommendation: {
+        id: "rec-dispatch",
+        status: "ACTIVE",
+        requested: { ambulance: 1, fire_truck: 2 },
+        selected_units: [{
+          id: "unit-1",
+          type: "FIRE_TRUCK",
+          call_sign: "FT-1",
+          distance_km: 1.2,
+          eta_minutes: 4,
+          estimate: true,
+        }],
+        shortfalls: {},
+        warnings: [],
+        hospital: null,
+        rationale: "Dispatch plan.",
+        source: "AI",
+        created_at: new Date().toISOString(),
+      },
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+        onApprove={onApprove}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Approve & Dispatch/i }));
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog", { name: /Approve and dispatch/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirm dispatch/i }));
+    await waitFor(() => expect(onApprove).toHaveBeenCalledWith(incident));
+  });
+
+  it("collects an optional rejection reason within the documented limit", async () => {
+    const onReject = vi.fn().mockResolvedValue(true);
+    const incident = { ...mockIncidents[2], needs_manual_review: false };
+
+    render(
+      <IncidentDetailModal
+        incident={incident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+        onReject={onReject}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const reason = screen.getByLabelText(/Rejection reason/i);
+    fireEvent.change(reason, { target: { value: "Duplicate report confirmed by the authority." } });
+    expect(reason).toHaveAttribute("maxLength", "300");
+    fireEvent.click(screen.getByRole("button", { name: /Confirm rejection/i }));
+    await waitFor(() => {
+      expect(onReject).toHaveBeenCalledWith(incident, "Duplicate report confirmed by the authority.");
+    });
+  });
 });

@@ -21,6 +21,7 @@ export interface ReportResponse {
   latitude: number;
   longitude: number;
   location_text: string | null;
+  reject_reason?: string | null;
   created_at: string;
 }
 

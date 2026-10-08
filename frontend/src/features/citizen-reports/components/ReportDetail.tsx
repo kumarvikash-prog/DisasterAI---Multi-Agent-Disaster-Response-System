@@ -119,12 +119,12 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
             </div>
           )}
 
-          <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>System Status</span>
-            <span className={styles.metaValue} id="report-detail-internal-status">
-              {report.status}
-            </span>
-          </div>
+          {report.reject_reason && (
+            <div className={styles.metaItem} style={{ gridColumn: "1 / -1" }}>
+              <span className={styles.metaLabel}>Authority update</span>
+              <span className={styles.metaValue}>Not confirmed: {report.reject_reason}</span>
+            </div>
+          )}
         </div>
 
         {!isTerminal && (

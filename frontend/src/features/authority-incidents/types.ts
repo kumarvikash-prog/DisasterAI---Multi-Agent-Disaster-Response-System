@@ -21,9 +21,20 @@ export interface AuthorityIncident {
   priority_override_reason?: string | null;
   effective_priority_level?: string | null;
   version?: number;
+  /** Reason provided when an authority rejected the incident. */
+  reject_reason?: string | null;
+  /** Auditable lifecycle events returned by the authority incident API. */
+  timeline?: AuthorityTimelineEntry[];
   /** The current advisory plan, normalized from the authority API response. */
   activeRecommendation?: AuthorityRecommendation | null;
   analysis_status?: string | null;
+}
+
+export interface AuthorityTimelineEntry {
+  action: string;
+  actor_type: string;
+  occurred_at: string;
+  details: Record<string, unknown>;
 }
 
 export interface AuthorityRecommendation {
@@ -55,4 +66,17 @@ export interface TriageUpdatePayload {
   required_resources?: Record<string, number>;
   priority_override_level?: string | null;
   priority_override_reason?: string | null;
+}
+
+export interface ApproveIncidentPayload {
+  expected_version: number;
+  recommendation_id: string;
+}
+
+export interface RejectIncidentPayload {
+  reason?: string;
+}
+
+export interface ResolveIncidentPayload {
+  note?: string;
 }

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiRequestError } from "../../shared/api/client";
-import { getAuthorityIncidents, reanalyzeIncident, updateIncidentTriage } from "./api";
+import {
+  approveIncident,
+  getAuthorityIncidents,
+  reanalyzeIncident,
+  rejectIncident,
+  resolveIncident,
+  updateIncidentTriage,
+} from "./api";
 import { IncidentDetailModal } from "./IncidentDetailModal";
 import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
@@ -24,6 +31,8 @@ export function IncidentQueue() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [validationError, setValidationError] = useState("");
+  const [lifecycleSubmitting, setLifecycleSubmitting] = useState(false);
+  const [lifecycleError, setLifecycleError] = useState("");
 
   const load = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true);
@@ -35,12 +44,94 @@ export function IncidentQueue() {
       });
       setIncidents(data);
       setError("");
+      return data;
     } catch {
       setError("Unable to load incidents.");
     } finally {
       if (showLoading) setIsLoading(false);
     }
   }, [filter, priorityFilter, hazardFilter]);
+
+  const refreshSelectedIncident = useCallback(async () => {
+    const refreshed = await load(false);
+    if (refreshed && selectedIncident) {
+      setSelectedIncident(refreshed.find((item) => item.id === selectedIncident.id) ?? null);
+    }
+    setLifecycleError("");
+  }, [load, selectedIncident]);
+
+  const lifecycleMessage = (err: unknown) => {
+    if (!(err instanceof ApiRequestError)) return "Unable to complete this incident action. Check your connection and try again.";
+    switch (err.error.code) {
+      case "INVALID_STATE_TRANSITION":
+        return "This incident is no longer in a state that permits this action. Refresh before trying again.";
+      case "UNITS_UNAVAILABLE":
+        return "One or more selected units are no longer available. Refresh the incident and review the recommendation.";
+      case "STALE_RECOMMENDATION":
+        return "This recommendation is no longer current. Refresh the incident and review the latest plan.";
+      case "STALE_VERSION":
+        return "Another authority session changed this incident. Refresh before trying again.";
+      case "EMPTY_PLAN":
+        return "The current recommendation has no dispatchable plan. Update triage and review it before approving.";
+      default:
+        return err.error.message || "Unable to complete this incident action.";
+    }
+  };
+
+  const handleApprove = async (incident: AuthorityIncident): Promise<boolean> => {
+    if (incident.version === undefined || !incident.activeRecommendation) {
+      setLifecycleError("The incident has no current recommendation to approve. Refresh and try again.");
+      return false;
+    }
+    setLifecycleSubmitting(true);
+    try {
+      const updated = await approveIncident(incident.id, {
+        expected_version: incident.version,
+        recommendation_id: incident.activeRecommendation.id,
+      });
+      setSelectedIncident(updated);
+      await load(false);
+      setLifecycleError("");
+      return true;
+    } catch (err) {
+      setLifecycleError(lifecycleMessage(err));
+      return false;
+    } finally {
+      setLifecycleSubmitting(false);
+    }
+  };
+
+  const handleReject = async (incident: AuthorityIncident, reason: string): Promise<boolean> => {
+    setLifecycleSubmitting(true);
+    try {
+      const updated = await rejectIncident(incident.id, reason ? { reason } : {});
+      setSelectedIncident(updated);
+      await load(false);
+      setLifecycleError("");
+      return true;
+    } catch (err) {
+      setLifecycleError(lifecycleMessage(err));
+      return false;
+    } finally {
+      setLifecycleSubmitting(false);
+    }
+  };
+
+  const handleResolve = async (incident: AuthorityIncident, note: string): Promise<boolean> => {
+    setLifecycleSubmitting(true);
+    try {
+      const updated = await resolveIncident(incident.id, note ? { note } : {});
+      setSelectedIncident(updated);
+      await load(false);
+      setLifecycleError("");
+      return true;
+    } catch (err) {
+      setLifecycleError(lifecycleMessage(err));
+      return false;
+    } finally {
+      setLifecycleSubmitting(false);
+    }
+  };
 
   const hasAnalyzing = incidents.some((incident) => incident.status === "ANALYZING");
 
@@ -546,6 +637,12 @@ export function IncidentQueue() {
         onSaveTriage={handleSaveTriage}
         isSaving={savingId === selectedIncident?.id}
         validationError={validationError}
+        onApprove={handleApprove}
+        onReject={handleReject}
+        onResolve={handleResolve}
+        isLifecycleSubmitting={lifecycleSubmitting}
+        lifecycleError={lifecycleError}
+        onRefresh={refreshSelectedIncident}
       />
     </section>
   );

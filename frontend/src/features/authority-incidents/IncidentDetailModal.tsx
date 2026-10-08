@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
   formatExactDateTime,
@@ -44,6 +44,30 @@ interface IncidentDetailModalProps {
   onSaveTriage: (incident: AuthorityIncident, payload: Omit<TriageUpdatePayload, "expected_version">) => Promise<void>;
   isSaving: boolean;
   validationError: string;
+  onApprove?: (incident: AuthorityIncident) => Promise<boolean>;
+  onReject?: (incident: AuthorityIncident, reason: string) => Promise<boolean>;
+  onResolve?: (incident: AuthorityIncident, note: string) => Promise<boolean>;
+  isLifecycleSubmitting?: boolean;
+  lifecycleError?: string;
+  onRefresh?: () => Promise<void>;
+}
+
+type LifecycleAction = "approve" | "reject" | "resolve";
+
+function readableAction(action: string): string {
+  return action.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function timelineDetail(action: string, details: Record<string, unknown>): string | null {
+  const resourceIds = details.resource_ids;
+  if ((action === "UNITS_ASSIGNED" || action === "UNITS_RELEASED") && Array.isArray(resourceIds)) {
+    return `${resourceIds.length} response unit${resourceIds.length === 1 ? "" : "s"} ${action === "UNITS_ASSIGNED" ? "assigned" : "released"}.`;
+  }
+  if (action === "INCIDENT_APPROVED") return "Dispatch approved by authority.";
+  if (action === "INCIDENT_REJECTED") return "Incident marked as not confirmed.";
+  if (action === "INCIDENT_RESOLVED") return "Incident marked as resolved.";
+  if (action === "TRIAGE_UPDATED") return "Triage recommendation updated.";
+  return null;
 }
 
 export function IncidentDetailModal({
@@ -54,6 +78,12 @@ export function IncidentDetailModal({
   onSaveTriage,
   isSaving,
   validationError,
+  onApprove,
+  onReject,
+  onResolve,
+  isLifecycleSubmitting = false,
+  lifecycleError = "",
+  onRefresh,
 }: IncidentDetailModalProps) {
   const [peopleCount, setPeopleCount] = useState(
     incident?.people_count === null || incident?.people_count === undefined
@@ -67,6 +97,9 @@ export function IncidentDetailModal({
   const [overrideReason, setOverrideReason] = useState(incident?.priority_override_reason || "");
   const [resourceCounts, setResourceCounts] = useState<ResourceCounts>(() => getSavedResourceCounts(incident));
   const [resourceCountsTouched, setResourceCountsTouched] = useState(false);
+  const [pendingAction, setPendingAction] = useState<LifecycleAction | null>(null);
+  const [actionNote, setActionNote] = useState("");
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
   // A successful save returns a new version. Rehydrate the form from that saved
   // server state (and also when a different incident is opened) rather than
@@ -86,11 +119,41 @@ export function IncidentDetailModal({
     setResourceCountsTouched(false);
   }, [incident]);
 
+  useEffect(() => {
+    if (pendingAction) confirmButtonRef.current?.focus();
+  }, [pendingAction]);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isLifecycleSubmitting) {
+        if (pendingAction) setPendingAction(null);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isLifecycleSubmitting, onClose, pendingAction]);
+
   if (!incident) return null;
 
   const hasResources =
     incident.required_resources &&
     Object.keys(incident.required_resources).length > 0;
+
+  const openAction = (action: LifecycleAction) => {
+    setActionNote("");
+    setPendingAction(action);
+  };
+
+  const confirmAction = async () => {
+    if (!pendingAction) return;
+    const succeeded = pendingAction === "approve"
+      ? await onApprove?.(incident)
+      : pendingAction === "reject"
+        ? await onReject?.(incident, actionNote.trim())
+        : await onResolve?.(incident, actionNote.trim());
+    if (succeeded) setPendingAction(null);
+  };
 
   return (
     <div className={styles.modalBackdrop} onClick={onClose} role="dialog" aria-modal="true">
@@ -406,6 +469,35 @@ export function IncidentDetailModal({
             </div>
           )}
 
+          {incident.reject_reason && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>Authority decision</div>
+              <div className={styles.summaryBox}>Not confirmed: {incident.reject_reason}</div>
+            </div>
+          )}
+
+          {incident.timeline && incident.timeline.length > 0 && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>Activity timeline</div>
+              <ol className={styles.timelineList}>
+                {incident.timeline.map((event, index) => (
+                  <li key={`${event.occurred_at}-${event.action}-${index}`} className={styles.timelineItem}>
+                    <div>
+                      <strong>{readableAction(event.action)}</strong>
+                      <span className={styles.timelineActor}>{event.actor_type.replace(/_/g, " ").toLowerCase()}</span>
+                    </div>
+                    <time title={formatExactDateTime(event.occurred_at, true)}>
+                      {formatIncidentTimestamp(event.occurred_at)}
+                    </time>
+                    {timelineDetail(event.action, event.details) && (
+                      <p>{timelineDetail(event.action, event.details)}</p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           <div className={styles.sectionGroup}>
             <div className={styles.sectionTitle}>Recommended Units</div>
             {hasResources ? (
@@ -435,29 +527,108 @@ export function IncidentDetailModal({
             </button>
           )}
           {incident.status === "PENDING_REVIEW" && (
+            <>
+              <button
+                type="button"
+                className={styles.viewBtn}
+                onClick={() => void onSaveTriage(incident, {
+                  people_count: peopleCount === "" ? null : Number(peopleCount),
+                  hazard_types: hazards.split(",").map((value) => value.trim()).filter(Boolean),
+                  urgency: urgency || null,
+                  risk_flags: riskFlags.split(",").map((value) => value.trim()).filter(Boolean),
+                  ...(resourceCountsTouched || hasSavedResourceCounts(incident)
+                    ? { required_resources: resourceCounts }
+                    : {}),
+                  priority_override_level: overrideLevel || null,
+                  priority_override_reason: overrideReason || null,
+                })}
+                disabled={isSaving || isLifecycleSubmitting}
+              >
+                {isSaving ? "Saving..." : "Save triage changes"}
+              </button>
+              <button
+                type="button"
+                className={styles.rejectBtn}
+                onClick={() => openAction("reject")}
+                disabled={isSaving || isLifecycleSubmitting || !onReject}
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                className={styles.approveBtn}
+                onClick={() => openAction("approve")}
+                disabled={isSaving || isLifecycleSubmitting || !onApprove || !incident.activeRecommendation}
+                title={!incident.activeRecommendation ? "Refresh this incident before approving; no active recommendation is available." : undefined}
+              >
+                Approve & Dispatch
+              </button>
+            </>
+          )}
+          {incident.status === "DISPATCHED" && (
             <button
               type="button"
-              className={styles.viewBtn}
-              onClick={() => void onSaveTriage(incident, {
-                people_count: peopleCount === "" ? null : Number(peopleCount),
-                hazard_types: hazards.split(",").map((value) => value.trim()).filter(Boolean),
-                urgency: urgency || null,
-                risk_flags: riskFlags.split(",").map((value) => value.trim()).filter(Boolean),
-                ...(resourceCountsTouched || hasSavedResourceCounts(incident)
-                  ? { required_resources: resourceCounts }
-                  : {}),
-                priority_override_level: overrideLevel || null,
-                priority_override_reason: overrideReason || null,
-              })}
-              disabled={isSaving}
+              className={styles.approveBtn}
+              onClick={() => openAction("resolve")}
+              disabled={isLifecycleSubmitting || !onResolve}
             >
-              {isSaving ? "Saving..." : "Save triage changes"}
+              Resolve incident
             </button>
           )}
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>
             Close
           </button>
         </div>
+
+        {pendingAction && (
+          <div className={styles.confirmationBackdrop} role="alertdialog" aria-modal="true" aria-labelledby="lifecycle-confirmation-title">
+            <div className={styles.confirmationCard}>
+              <h2 id="lifecycle-confirmation-title">
+                {pendingAction === "approve" ? "Approve and dispatch?" : pendingAction === "reject" ? "Reject incident?" : "Resolve incident?"}
+              </h2>
+              {pendingAction === "approve" ? (
+                <div className={styles.confirmationSummary}>
+                  <p><strong>{incident.code}</strong> · {incident.hazard_types.map((hazard) => getHazardInfo(hazard).label).join(", ") || "Unclassified"} · {incident.effective_priority_level || "Unprioritized"}</p>
+                  <p>
+                    Selected units: {incident.activeRecommendation?.selected_units.length
+                      ? incident.activeRecommendation.selected_units.map((unit) => unit.call_sign).join(", ")
+                      : "None selected"}
+                  </p>
+                  <p>Hospital: {incident.activeRecommendation?.hospital?.name || "No hospital selected"}</p>
+                  <p>Confirming dispatch assigns the selected available units. Verify plan warnings before continuing.</p>
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="lifecycle-note" className={styles.fieldLabel}>
+                    <span>{pendingAction === "reject" ? "Rejection reason (optional)" : "Resolution note (optional)"}</span>
+                    <span className={styles.fieldHint}>{actionNote.length}/{pendingAction === "reject" ? 300 : 500}</span>
+                  </label>
+                  <textarea
+                    id="lifecycle-note"
+                    className={styles.formInput}
+                    rows={4}
+                    maxLength={pendingAction === "reject" ? 300 : 500}
+                    value={actionNote}
+                    onChange={(event) => setActionNote(event.target.value)}
+                    disabled={isLifecycleSubmitting}
+                  />
+                </>
+              )}
+              {lifecycleError && (
+                <div className={styles.lifecycleError} role="alert">
+                  <span>{lifecycleError}</span>
+                  {onRefresh && <button type="button" onClick={() => void onRefresh()} disabled={isLifecycleSubmitting}>Refresh incident</button>}
+                </div>
+              )}
+              <div className={styles.confirmationActions}>
+                <button type="button" className={styles.secondaryBtn} onClick={() => setPendingAction(null)} disabled={isLifecycleSubmitting}>Cancel</button>
+                <button ref={confirmButtonRef} type="button" className={pendingAction === "reject" ? styles.rejectBtn : styles.approveBtn} onClick={() => void confirmAction()} disabled={isLifecycleSubmitting}>
+                  {isLifecycleSubmitting ? "Submitting..." : pendingAction === "approve" ? "Confirm dispatch" : pendingAction === "reject" ? "Confirm rejection" : "Confirm resolution"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

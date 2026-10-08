@@ -64,6 +64,7 @@ export function getHazardInfo(hazard: string): { label: string; icon: string } {
 
 export function formatResourceName(key: string): string {
   return key
+    .toLowerCase()
     .replace(/_/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }

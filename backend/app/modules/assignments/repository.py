@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.modules.assignments.models import Assignment
+from app.modules.resources.models import Resource
 from app.shared.enums import AssignmentStatus
 
 
@@ -44,6 +45,21 @@ def list_active_assignments_for_incident(
         .with_for_update()
     )
     return db.execute(stmt).scalars().all()
+
+
+def list_assigned_resources_for_incident(
+    db: Session, incident_id: uuid.UUID
+) -> list[tuple[Resource, Assignment]]:
+    """Return historical and active (Resource, Assignment) pairs for an incident."""
+    stmt = (
+        select(Resource, Assignment)
+        .join(Assignment, Assignment.resource_id == Resource.id)
+        .where(Assignment.incident_id == incident_id)
+        .order_by(Assignment.assigned_at.asc(), Resource.call_sign.asc())
+    )
+    rows = db.execute(stmt).all()
+    return [(row[0], row[1]) for row in rows]
+
 
 
 def release_assignments_for_incident(

@@ -67,12 +67,25 @@ class ReportResponse(BaseModel):
     status: str
     citizen_status: str
     reject_reason: str | None = None
+    resolution_note: str | None = None
+    response_resources: dict[str, int] | None = None
     description: str
     people_count: int | None = None
     latitude: float
     longitude: float
     location_text: str | None = None
     created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AuthorityAssignedResourceResponse(BaseModel):
+    """Resource assigned to an incident, safe for operational review."""
+
+    id: uuid.UUID
+    call_sign: str
+    type: str
+    status: str
 
     model_config = {"from_attributes": True}
 
@@ -105,9 +118,12 @@ class AuthorityIncidentResponse(BaseModel):
     recommendation: AuthorityRecommendationResponse | None = None
     analysis_status: str | None = None
     reject_reason: str | None = None
+    resolution_note: str | None = None
+    assigned_resources: list[AuthorityAssignedResourceResponse] = Field(default_factory=list)
     timeline: list[AuthorityTimelineEntry] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
+
 
 
 class AuthorityRecommendationResponse(BaseModel):

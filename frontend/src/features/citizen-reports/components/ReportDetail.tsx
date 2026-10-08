@@ -17,7 +17,23 @@ interface ReportDetailProps {
   onBack: () => void;
 }
 
+function formatCitizenResource(type: string, count: number): string {
+  switch (type.toUpperCase()) {
+    case "AMBULANCE":
+      return count === 1 ? "Ambulance" : "Ambulances";
+    case "FIRE_TRUCK":
+      return count === 1 ? "Fire Rescue Unit" : "Fire Rescue Units";
+    case "RESCUE_TEAM":
+      return count === 1 ? "Rescue Team" : "Rescue Teams";
+    case "MEDICAL_TEAM":
+      return count === 1 ? "Medical Team" : "Medical Teams";
+    default:
+      return type.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
 export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
+
   const { data: report, isLoading, error } = useReportDetail(reportId);
 
   const getStatusClass = (status: string) => {
@@ -125,7 +141,35 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
               <span className={styles.metaValue}>Not confirmed: {report.reject_reason}</span>
             </div>
           )}
+
+          {report.resolution_note && (
+            <div className={styles.metaItem} style={{ gridColumn: "1 / -1" }}>
+              <span className={styles.metaLabel}>Authority update</span>
+              <span className={styles.metaValue} id="report-detail-resolution-note">
+                Resolved: {report.resolution_note}
+              </span>
+            </div>
+          )}
+
+          {report.response_resources && Object.keys(report.response_resources).length > 0 && (
+            <div className={styles.metaItem} style={{ gridColumn: "1 / -1" }}>
+              <span className={styles.metaLabel}>Response Resources</span>
+              <ul className={styles.resourceList} id="report-detail-response-resources">
+                {Object.entries(report.response_resources).map(([type, count]) => (
+                  <li
+                    key={type}
+                    className={styles.resourceItem}
+                    aria-label={`${count} ${formatCitizenResource(type, count)}`}
+                  >
+                    <span className={styles.resourceCountBadge}>{count}</span>
+                    <span>{formatCitizenResource(type, count)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
+
 
         {!isTerminal && (
           <div className={styles.pollingNotice}>

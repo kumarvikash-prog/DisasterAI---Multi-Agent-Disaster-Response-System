@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.ai.models import AIAnalysis
+from app.modules.assignments import list_assigned_resources_for_incident
 from app.modules.audit.repository import list_audit_logs_for_incident
 from app.modules.incidents.models import Incident, Report
 from app.modules.incidents.repository import (
@@ -22,6 +23,7 @@ from app.modules.incidents.repository import (
     requeue_manual_review_incident,
 )
 from app.modules.incidents.schemas import (
+    AuthorityAssignedResourceResponse,
     AuthorityIncidentResponse,
     AuthorityRecommendationResponse,
     AuthorityTimelineEntry,
@@ -62,12 +64,25 @@ def generate_incident_code(db: Session) -> str:
     return format_incident_code(int(seq_val))
 
 
-def build_report_response(report: Report) -> ReportResponse:
+def build_report_response(report: Report, db: Session | None = None) -> ReportResponse:
     """Construct a validated ReportResponse DTO from an ORM report model."""
     incident = report.incident
     incident_code = incident.code if incident else "UNKNOWN"
     raw_status = incident.status if incident else IncidentStatus.SUBMITTED.value
     citizen_status = map_citizen_status(raw_status)
+
+    response_resources: dict[str, int] | None = None
+    if (
+        db is not None
+        and incident is not None
+        and incident.status in {IncidentStatus.DISPATCHED.value, IncidentStatus.RESOLVED.value}
+    ):
+        assigned = list_assigned_resources_for_incident(db, incident.id)
+        if assigned:
+            counts: dict[str, int] = {}
+            for res, _ in assigned:
+                counts[res.type] = counts.get(res.type, 0) + 1
+            response_resources = counts
 
     return ReportResponse(
         id=report.id,
@@ -76,6 +91,8 @@ def build_report_response(report: Report) -> ReportResponse:
         status=raw_status,
         citizen_status=citizen_status,
         reject_reason=incident.reject_reason if incident else None,
+        resolution_note=incident.resolution_note if incident else None,
+        response_resources=response_resources,
         description=report.description,
         people_count=report.people_count,
         latitude=report.latitude,
@@ -88,7 +105,7 @@ def build_report_response(report: Report) -> ReportResponse:
 def list_citizen_reports(db: Session, user_id: uuid.UUID) -> list[ReportResponse]:
     """Retrieve all reports created by the given citizen, newest first."""
     reports = list_reports_by_user_id(db, user_id=user_id)
-    return [build_report_response(r) for r in reports]
+    return [build_report_response(r, db) for r in reports]
 
 
 def get_citizen_report(db: Session, report_id: uuid.UUID, user_id: uuid.UUID) -> ReportResponse:
@@ -101,7 +118,7 @@ def get_citizen_report(db: Session, report_id: uuid.UUID, user_id: uuid.UUID) ->
     if report is None or report.user_id != user_id:
         raise NotFoundError(message="Report not found.")
 
-    return build_report_response(report)
+    return build_report_response(report, db)
 
 
 def build_authority_incident_response(incident: Incident) -> AuthorityIncidentResponse:
@@ -124,6 +141,7 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         needs_manual_review=incident.needs_manual_review,
         analysis_attempts=incident.analysis_attempts,
         reject_reason=incident.reject_reason,
+        resolution_note=incident.resolution_note,
         created_at=incident.created_at,
         priority_score=incident.priority_score,
         priority_level=incident.priority_level,
@@ -172,6 +190,18 @@ def _with_authority_detail(db: Session, incident: Incident) -> AuthorityIncident
     response = build_authority_incident_response(incident)
     response.recommendation = _recommendation_response(db, incident.id)
     response.analysis_status = _latest_analysis_status(db, incident.id)
+    assigned = list_assigned_resources_for_incident(db, incident.id)
+    response.assigned_resources = [
+        AuthorityAssignedResourceResponse(
+            id=res.id,
+            call_sign=res.call_sign,
+            type=res.type,
+            status=asg.status,
+        )
+        for res, asg in assigned
+    ]
+    logs = list_audit_logs_for_incident(db, incident.id)
+    sorted_logs = sorted(logs, key=lambda entry: (entry.occurred_at, entry.id), reverse=True)
     response.timeline = [
         AuthorityTimelineEntry(
             action=entry.action,
@@ -179,7 +209,7 @@ def _with_authority_detail(db: Session, incident: Incident) -> AuthorityIncident
             occurred_at=entry.occurred_at,
             details=entry.details,
         )
-        for entry in list_audit_logs_for_incident(db, incident.id)
+        for entry in sorted_logs
     ]
     return response
 

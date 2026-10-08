@@ -22,8 +22,11 @@ export interface ReportResponse {
   longitude: number;
   location_text: string | null;
   reject_reason?: string | null;
+  resolution_note?: string | null;
+  response_resources?: Record<string, number> | null;
   created_at: string;
 }
+
 
 export type CitizenStatusLabel =
   | "Under Review"

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { IncidentQueue } from "../features/authority-incidents/IncidentQueue";
 import { IncidentDetailModal } from "../features/authority-incidents/IncidentDetailModal";
@@ -361,5 +361,168 @@ describe("IncidentQueue Component", () => {
     await waitFor(() => {
       expect(onReject).toHaveBeenCalledWith(incident, "Duplicate report confirmed by the authority.");
     });
+  });
+
+  it("renders activity timeline in newest-first order", () => {
+    const incidentWithTimeline: AuthorityIncident = {
+      ...mockIncidents[0],
+      timeline: [
+        {
+          action: "INCIDENT_SUBMITTED",
+          actor_type: "SYSTEM",
+          occurred_at: "2026-10-08T10:00:00Z",
+          details: {},
+        },
+        {
+          action: "INCIDENT_APPROVED",
+          actor_type: "USER",
+          occurred_at: "2026-10-08T10:30:00Z",
+          details: {},
+        },
+        {
+          action: "INCIDENT_RESOLVED",
+          actor_type: "USER",
+          occurred_at: "2026-10-08T11:00:00Z",
+          details: {},
+        },
+      ],
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incidentWithTimeline}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+      />,
+    );
+
+    const timelineItems = screen.getAllByRole("listitem");
+    // Verify newest event is first
+    expect(timelineItems[0]).toHaveTextContent("Incident Resolved");
+    expect(timelineItems[1]).toHaveTextContent("Incident Approved");
+    expect(timelineItems[2]).toHaveTextContent("Incident Submitted");
+  });
+
+  it("displays rejection reason inside INCIDENT_REJECTED timeline event and decision box", () => {
+    const rejectedIncident: AuthorityIncident = {
+      ...mockIncidents[0],
+      status: "REJECTED",
+      reject_reason: "Patrol confirmed no fire incident at coordinates.",
+      timeline: [
+        {
+          action: "INCIDENT_REJECTED",
+          actor_type: "USER",
+          occurred_at: "2026-10-08T11:00:00Z",
+          details: { reason_provided: true },
+        },
+      ],
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={rejectedIncident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+      />,
+    );
+
+    // Authority decision box
+    expect(
+      screen.getByText("Not confirmed: Patrol confirmed no fire incident at coordinates."),
+    ).toBeInTheDocument();
+
+    // Reason within the timeline item
+    expect(screen.getByText(/Reason:/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/"Patrol confirmed no fire incident at coordinates."/),
+    ).toBeInTheDocument();
+  });
+
+  it("displays resolution note in timeline and detail summary", () => {
+    const resolvedIncident: AuthorityIncident = {
+      ...mockIncidents[0],
+      status: "RESOLVED",
+      resolution_note: "Evacuation completed and area secured.",
+      timeline: [
+        {
+          action: "INCIDENT_RESOLVED",
+          actor_type: "USER",
+          occurred_at: "2026-10-08T11:00:00Z",
+          details: { note_provided: true },
+        },
+      ],
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={resolvedIncident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+      />,
+    );
+
+    // Modal section
+    expect(
+      screen.getByText("Resolved: Evacuation completed and area secured."),
+    ).toBeInTheDocument();
+
+    // Timeline item
+    expect(screen.getByText(/Resolution note:/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/"Evacuation completed and area secured."/),
+    ).toBeInTheDocument();
+  });
+
+  it("displays assigned resources with call signs, types, and release status", () => {
+    const dispatchedIncident: AuthorityIncident = {
+      ...mockIncidents[0],
+      status: "DISPATCHED",
+      assigned_resources: [
+        {
+          id: "res-1",
+          call_sign: "AMB-01",
+          type: "AMBULANCE",
+          status: "ACTIVE",
+        },
+        {
+          id: "res-2",
+          call_sign: "FIRE-02",
+          type: "FIRE_TRUCK",
+          status: "RELEASED",
+        },
+      ],
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={dispatchedIncident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+      />,
+    );
+
+    expect(screen.getByText("Assigned Resources")).toBeInTheDocument();
+    const assignedList = screen.getByRole("list", { name: "Assigned units" });
+    expect(within(assignedList).getByText("AMB-01")).toBeInTheDocument();
+    expect(within(assignedList).getByText(/Ambulance/i)).toBeInTheDocument();
+    expect(within(assignedList).getByText("FIRE-02")).toBeInTheDocument();
+    expect(within(assignedList).getByText(/Fire Truck/i)).toBeInTheDocument();
+    expect(within(assignedList).getByText("(Released)")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
   formatExactDateTime,
@@ -100,6 +100,15 @@ export function IncidentDetailModal({
   const [pendingAction, setPendingAction] = useState<LifecycleAction | null>(null);
   const [actionNote, setActionNote] = useState("");
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
+
+  const timelineEvents = useMemo(() => {
+    if (!incident?.timeline) return [];
+    return [...incident.timeline].sort((a, b) => {
+      const timeDiff = new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime();
+      return timeDiff;
+    });
+  }, [incident?.timeline]);
+
 
   // A successful save returns a new version. Rehydrate the form from that saved
   // server state (and also when a different incident is opened) rather than
@@ -476,11 +485,34 @@ export function IncidentDetailModal({
             </div>
           )}
 
-          {incident.timeline && incident.timeline.length > 0 && (
+          {incident.resolution_note && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>Resolution note</div>
+              <div className={styles.summaryBox}>Resolved: {incident.resolution_note}</div>
+            </div>
+          )}
+
+          {incident.assigned_resources && incident.assigned_resources.length > 0 && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>Assigned Resources</div>
+              <ul className={styles.assignedUnitsList} aria-label="Assigned units" id="assigned-units-list">
+                {incident.assigned_resources.map((res) => (
+                  <li key={`${res.id}-${res.status}`}>
+                    <strong>{res.call_sign}</strong> — {formatResourceName(res.type)}
+                    {res.status === "RELEASED" && (
+                      <span className={styles.releasedBadge}> (Released)</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {timelineEvents.length > 0 && (
             <div className={styles.sectionGroup}>
               <div className={styles.sectionTitle}>Activity timeline</div>
               <ol className={styles.timelineList}>
-                {incident.timeline.map((event, index) => (
+                {timelineEvents.map((event, index) => (
                   <li key={`${event.occurred_at}-${event.action}-${index}`} className={styles.timelineItem}>
                     <div>
                       <strong>{readableAction(event.action)}</strong>
@@ -492,11 +524,22 @@ export function IncidentDetailModal({
                     {timelineDetail(event.action, event.details) && (
                       <p>{timelineDetail(event.action, event.details)}</p>
                     )}
+                    {event.action === "INCIDENT_REJECTED" && incident.reject_reason && (
+                      <p className={styles.timelineReason}>
+                        <strong>Reason:</strong> "{incident.reject_reason}"
+                      </p>
+                    )}
+                    {event.action === "INCIDENT_RESOLVED" && incident.resolution_note && (
+                      <p className={styles.timelineReason}>
+                        <strong>Resolution note:</strong> "{incident.resolution_note}"
+                      </p>
+                    )}
                   </li>
                 ))}
               </ol>
             </div>
           )}
+
 
           <div className={styles.sectionGroup}>
             <div className={styles.sectionTitle}>Recommended Units</div>

@@ -254,4 +254,89 @@ describe("Citizen Reports — Dashboard List & Detail Views", () => {
 
     expect(screen.getByText(/Checking live updates every 20 seconds/i)).toBeInTheDocument();
   });
+
+  it("displays resolution note to citizen when present and omits section when absent", async () => {
+    const resolvedReportWithNote: ReportResponse = {
+      ...mockReport,
+      status: "RESOLVED",
+      citizen_status: "Resolved",
+      resolution_note: "Rescue team reached the location and all affected people were safely evacuated.",
+    };
+    vi.spyOn(citizenReportsApi, "getReport").mockResolvedValue(resolvedReportWithNote);
+
+    const { unmount } = renderWithClient(
+      <ReportDetail reportId="rep-12345" onBack={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("Resolved")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Resolved: Rescue team reached the location and all affected people were safely evacuated.",
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    // When resolution_note is absent, no empty Resolved: section appears
+    const resolvedReportWithoutNote: ReportResponse = {
+      ...mockReport,
+      status: "RESOLVED",
+      citizen_status: "Resolved",
+      resolution_note: null,
+    };
+    vi.spyOn(citizenReportsApi, "getReport").mockResolvedValue(resolvedReportWithoutNote);
+
+    renderWithClient(
+      <ReportDetail reportId="rep-12345" onBack={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("Resolved")).toBeInTheDocument();
+    expect(screen.queryByText(/Resolved:/i)).not.toBeInTheDocument();
+    expect(document.getElementById("report-detail-resolution-note")).toBeNull();
+  });
+
+  it("displays aggregated response resources to citizen without operational identifiers", async () => {
+    const dispatchedReport: ReportResponse = {
+      ...mockReport,
+      status: "DISPATCHED",
+      citizen_status: "Dispatched",
+      response_resources: {
+        AMBULANCE: 2,
+        FIRE_TRUCK: 1,
+      },
+    };
+    vi.spyOn(citizenReportsApi, "getReport").mockResolvedValue(dispatchedReport);
+
+    renderWithClient(
+      <ReportDetail reportId="rep-12345" onBack={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("Response Resources")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("Ambulances")).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("Fire Rescue Unit")).toBeInTheDocument();
+
+    // Confirm internal identifiers and call signs are NOT present
+    expect(screen.queryByText(/AMB-01/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/FIRE-02/i)).not.toBeInTheDocument();
+  });
+
+  it("displays rejection reason under Authority update for rejected report", async () => {
+    const rejectedReport: ReportResponse = {
+      ...mockReport,
+      status: "REJECTED",
+      citizen_status: "Not Confirmed",
+      reject_reason: "Patrol confirmed no fire incident at coordinates.",
+    };
+    vi.spyOn(citizenReportsApi, "getReport").mockResolvedValue(rejectedReport);
+
+    renderWithClient(
+      <ReportDetail reportId="rep-12345" onBack={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("Not Confirmed")).toBeInTheDocument();
+    expect(
+      screen.getByText("Not confirmed: Patrol confirmed no fire incident at coordinates."),
+    ).toBeInTheDocument();
+  });
 });

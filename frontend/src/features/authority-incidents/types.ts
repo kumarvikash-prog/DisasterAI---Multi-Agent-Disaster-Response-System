@@ -23,12 +23,24 @@ export interface AuthorityIncident {
   version?: number;
   /** Reason provided when an authority rejected the incident. */
   reject_reason?: string | null;
+  /** Note provided when an authority resolved the incident. */
+  resolution_note?: string | null;
+  /** Actual resources assigned to the incident. */
+  assigned_resources?: AuthorityAssignedResource[];
   /** Auditable lifecycle events returned by the authority incident API. */
   timeline?: AuthorityTimelineEntry[];
   /** The current advisory plan, normalized from the authority API response. */
   activeRecommendation?: AuthorityRecommendation | null;
   analysis_status?: string | null;
 }
+
+export interface AuthorityAssignedResource {
+  id: string;
+  call_sign: string;
+  type: string;
+  status: string;
+}
+
 
 export interface AuthorityTimelineEntry {
   action: string;

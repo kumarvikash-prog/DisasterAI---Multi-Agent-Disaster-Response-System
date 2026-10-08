@@ -92,3 +92,11 @@ export interface RejectIncidentPayload {
 export interface ResolveIncidentPayload {
   note?: string;
 }
+
+export interface IncidentStats {
+  active: number;
+  critical: number;
+  dispatched: number;
+  resolved: number;
+}
+

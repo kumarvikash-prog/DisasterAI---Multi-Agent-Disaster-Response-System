@@ -15,12 +15,14 @@ from app.core.deps import require_authority
 from app.modules.incidents.schemas import (
     ApproveIncidentRequest,
     AuthorityIncidentResponse,
+    IncidentStatsResponse,
     RejectIncidentRequest,
     ResolveIncidentRequest,
     TriageUpdate,
 )
 from app.modules.incidents.service import (
     get_authority_incident,
+    get_incident_stats,
     list_authority_incidents,
     requeue_authority_analysis,
 )
@@ -60,6 +62,15 @@ def list_incidents(
     return list_authority_incidents(
         db, status=status_filter, priority=priority, hazard=hazard, offset=offset, limit=limit
     )
+
+
+@router.get("/stats", response_model=IncidentStatsResponse)
+def get_incident_statistics(
+    _authority: Annotated[User, Depends(require_authority)],
+    db: Annotated[Session, Depends(get_session)],
+) -> IncidentStatsResponse:
+    """Aggregate incident counters for the authority dashboard."""
+    return get_incident_stats(db)
 
 
 @router.get("/{incident_id}", response_model=AuthorityIncidentResponse)

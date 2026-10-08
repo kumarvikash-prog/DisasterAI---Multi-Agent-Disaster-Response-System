@@ -13,7 +13,7 @@ from sqlalchemy import case, func, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.modules.incidents.models import Incident, Report
-from app.shared.enums import IncidentStatus
+from app.shared.enums import IncidentStatus, PriorityLevel
 
 # ── Incidents ─────────────────────────────────────────────────────────────────
 
@@ -284,3 +284,65 @@ def list_reports_by_user_id(
         .order_by(Report.created_at.desc())
     )
     return db.execute(stmt).scalars().all()
+
+
+# ── Dashboard aggregates ──────────────────────────────────────────────────────
+
+
+def get_incident_counts(db: Session) -> dict[str, int]:
+    """Compute incident counts for the authority dashboard.
+
+    Groups by status and effective priority to derive:
+      active   = PENDING_REVIEW + DISPATCHED
+      critical = effective priority CRITICAL across non-terminal statuses
+      dispatched, resolved as direct status counts
+    """
+    effective_priority = func.coalesce(Incident.priority_override_level, Incident.priority_level)
+    rows = db.execute(
+        select(
+            Incident.status,
+            effective_priority.label("eff_priority"),
+            func.count(Incident.id).label("count"),
+        ).group_by(Incident.status, effective_priority)
+    ).all()
+
+    _ACTIVE = {IncidentStatus.PENDING_REVIEW.value, IncidentStatus.DISPATCHED.value}
+    _NON_TERMINAL = {
+        IncidentStatus.SUBMITTED.value,
+        IncidentStatus.ANALYZING.value,
+        IncidentStatus.PENDING_REVIEW.value,
+        IncidentStatus.DISPATCHED.value,
+    }
+
+    counts = {"active": 0, "critical": 0, "dispatched": 0, "resolved": 0}
+    for status, eff_priority, count in rows:
+        if status in _ACTIVE:
+            counts["active"] += count
+        if status == IncidentStatus.DISPATCHED.value:
+            counts["dispatched"] += count
+        if status == IncidentStatus.RESOLVED.value:
+            counts["resolved"] += count
+        if status in _NON_TERMINAL and eff_priority == PriorityLevel.CRITICAL.value:
+            counts["critical"] += count
+    return counts
+
+
+def get_pending_resource_demand(db: Session) -> dict[str, int]:
+    """Sum required_resources across all PENDING_REVIEW incidents.
+
+    Returns a dict of resource_type → total requested count that the
+    resource summary can use to compute shortage indicators.
+    """
+    stmt = select(Incident.required_resources).where(
+        Incident.status == IncidentStatus.PENDING_REVIEW.value,
+        Incident.required_resources.isnot(None),
+    )
+    rows = db.execute(stmt).scalars().all()
+
+    demand: dict[str, int] = {}
+    for resources in rows:
+        if isinstance(resources, dict):
+            for r_type, r_count in resources.items():
+                key = str(r_type).strip().upper()
+                demand[key] = demand.get(key, 0) + (int(r_count) if r_count else 0)
+    return demand

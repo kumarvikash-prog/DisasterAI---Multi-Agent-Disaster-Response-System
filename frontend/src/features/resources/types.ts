@@ -22,6 +22,7 @@ export interface ResourceTypeCount {
   total: number;
   available: number;
   assigned: number;
+  needed?: number;
 }
 
 export interface ResourceSummaryResponse {
@@ -29,6 +30,7 @@ export interface ResourceSummaryResponse {
   total_units: number;
   total_available: number;
   total_assigned: number;
+  total_needed?: number;
 }
 
 export interface ResourceFilters {

@@ -36,6 +36,7 @@ class ResourceTypeCount(BaseModel):
     total: int
     available: int
     assigned: int
+    needed: int = 0
 
 
 class ResourceSummaryResponse(BaseModel):
@@ -45,3 +46,4 @@ class ResourceSummaryResponse(BaseModel):
     total_units: int
     total_available: int
     total_assigned: int
+    total_needed: int = 0

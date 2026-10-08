@@ -16,6 +16,7 @@ from app.modules.assignments import list_assigned_resources_for_incident
 from app.modules.audit.repository import list_audit_logs_for_incident
 from app.modules.incidents.models import Incident, Report
 from app.modules.incidents.repository import (
+    get_incident_counts,
     get_incident_for_authority,
     get_report_by_id,
     list_incidents_for_authority,
@@ -27,6 +28,7 @@ from app.modules.incidents.schemas import (
     AuthorityIncidentResponse,
     AuthorityRecommendationResponse,
     AuthorityTimelineEntry,
+    IncidentStatsResponse,
     ReportResponse,
 )
 from app.modules.recommendations.repository import get_active_recommendation
@@ -250,3 +252,14 @@ def requeue_authority_analysis(db: Session, incident_id: uuid.UUID) -> None:
             message="Only manual-review incidents pending review can be reanalyzed.",
         )
     db.commit()
+
+
+def get_incident_stats(db: Session) -> IncidentStatsResponse:
+    """Compute dashboard counters from a single aggregation query."""
+    counts = get_incident_counts(db)
+    return IncidentStatsResponse(
+        active=counts["active"],
+        critical=counts["critical"],
+        dispatched=counts["dispatched"],
+        resolved=counts["resolved"],
+    )

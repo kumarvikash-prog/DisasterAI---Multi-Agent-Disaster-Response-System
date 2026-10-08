@@ -380,3 +380,42 @@ def test_citizen_report_resolution_and_response_resources(
     assert resp_rej.json()["reject_reason"] == "False alarm confirmed by patrol."
     assert resp_rej.json()["resolution_note"] is None
     assert resp_rej.json()["response_resources"] is None
+
+
+def test_incident_stats_endpoint(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    inc1 = create_incident(
+        db_session,
+        code="INC-STAT-1",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.PENDING_REVIEW.value,
+        priority_level="CRITICAL",
+    )
+    inc2 = create_incident(
+        db_session,
+        code="INC-STAT-2",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.DISPATCHED.value,
+        priority_level="HIGH",
+    )
+    inc3 = create_incident(
+        db_session,
+        code="INC-STAT-3",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.RESOLVED.value,
+        priority_level="CRITICAL",
+    )
+    db_session.commit()
+
+    resp = api_client.get("/api/v1/incidents/stats", cookies=_cookie(authority))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["active"] == 2
+    assert data["critical"] == 1
+    assert data["dispatched"] == 1
+    assert data["resolved"] == 1
+

@@ -206,3 +206,16 @@ class ResolveIncidentRequest(BaseModel):
     model_config = {"extra": "forbid"}
 
     note: str | None = Field(default=None, max_length=500)
+
+
+class IncidentStatsResponse(BaseModel):
+    """Aggregate incident counts for the authority dashboard.
+
+    active   = PENDING_REVIEW + DISPATCHED
+    critical = effective priority CRITICAL across non-terminal statuses
+    """
+
+    active: int
+    critical: int
+    dispatched: int
+    resolved: int

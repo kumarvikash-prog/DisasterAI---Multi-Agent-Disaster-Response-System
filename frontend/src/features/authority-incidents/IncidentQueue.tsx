@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { ApiRequestError } from "../../shared/api/client";
 import {
   approveIncident,
@@ -19,13 +20,23 @@ import styles from "./incident-queue.module.css";
 
 type FilterTab = "ALL" | "ANALYZING" | "PENDING_REVIEW" | "SUBMITTED" | "MANUAL_REVIEW";
 
-export function IncidentQueue() {
+const PAGE_SIZE = 50;
+
+interface IncidentQueueInternalProps {
+  searchParams: URLSearchParams;
+  setSearchParams: (updater: (prev: URLSearchParams) => URLSearchParams) => void;
+}
+
+function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueInternalProps) {
+  // URL-persisted filters & pagination
+  const tab = (searchParams.get("tab") as FilterTab) || "ALL";
+  const priorityFilter = searchParams.get("priority") || "";
+  const hazardFilter = searchParams.get("hazard") || "";
+  const page = Math.max(0, parseInt(searchParams.get("page") || "0", 10) || 0);
+
   const [incidents, setIncidents] = useState<AuthorityIncident[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<FilterTab>("ALL");
-  const [priorityFilter, setPriorityFilter] = useState("");
-  const [hazardFilter, setHazardFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIncident, setSelectedIncident] = useState<AuthorityIncident | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
@@ -33,16 +44,79 @@ export function IncidentQueue() {
   const [validationError, setValidationError] = useState("");
   const [lifecycleSubmitting, setLifecycleSubmitting] = useState(false);
   const [lifecycleError, setLifecycleError] = useState("");
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [newIncidentIds, setNewIncidentIds] = useState<Set<string>>(new Set());
+  const prevIdsRef = useRef<Set<string>>(new Set());
+
+  const setTab = (newTab: FilterTab) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newTab === "ALL") next.delete("tab");
+      else next.set("tab", newTab);
+      next.delete("page");
+      return next;
+    });
+  };
+
+  const setPriority = (newPriority: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!newPriority) next.delete("priority");
+      else next.set("priority", newPriority);
+      next.delete("page");
+      return next;
+    });
+  };
+
+  const setHazard = (newHazard: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!newHazard) next.delete("hazard");
+      else next.set("hazard", newHazard);
+      next.delete("page");
+      return next;
+    });
+  };
+
+  const setPage = (newPage: number) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newPage <= 0) next.delete("page");
+      else next.set("page", String(newPage));
+      return next;
+    });
+  };
 
   const load = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true);
     try {
       const data = await getAuthorityIncidents({
-        status: filter === "ALL" || filter === "MANUAL_REVIEW" ? undefined : filter,
+        status: tab === "ALL" || tab === "MANUAL_REVIEW" ? undefined : tab,
         priority: priorityFilter || undefined,
         hazard: hazardFilter || undefined,
+        offset: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
       });
+
+      // Highlight new rows on background refetches
+      if (prevIdsRef.current.size > 0) {
+        const newlySeen = new Set<string>();
+        for (const inc of data) {
+          if (!prevIdsRef.current.has(inc.id)) {
+            newlySeen.add(inc.id);
+          }
+        }
+        if (newlySeen.size > 0) {
+          setNewIncidentIds(newlySeen);
+          setTimeout(() => {
+            setNewIncidentIds(new Set());
+          }, 5000);
+        }
+      }
+      prevIdsRef.current = new Set(data.map((i) => i.id));
+
       setIncidents(data);
+      setLastUpdatedAt(new Date());
       setError("");
       return data;
     } catch {
@@ -50,7 +124,7 @@ export function IncidentQueue() {
     } finally {
       if (showLoading) setIsLoading(false);
     }
-  }, [filter, priorityFilter, hazardFilter]);
+  }, [tab, priorityFilter, hazardFilter, page]);
 
   const refreshSelectedIncident = useCallback(async () => {
     const refreshed = await load(false);
@@ -139,11 +213,46 @@ export function IncidentQueue() {
     void load(true);
   }, [load]);
 
-  // Live polling when incidents are in AI processing state
+  // Polling: 8s base, 3s when analyzing; pause on hidden, immediate refetch on visible
   useEffect(() => {
-    if (!hasAnalyzing) return;
-    const timer = window.setInterval(() => void load(false), 3000);
-    return () => window.clearInterval(timer);
+    const pollInterval = hasAnalyzing ? 3000 : 8000;
+    let timerId: number | null = null;
+
+    const startTimer = () => {
+      if (timerId !== null) clearInterval(timerId);
+      timerId = window.setInterval(() => {
+        if (!document.hidden) {
+          void load(false);
+        }
+      }, pollInterval);
+    };
+
+    const stopTimer = () => {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    if (!document.hidden) {
+      startTimer();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopTimer();
+      } else {
+        void load(false);
+        startTimer();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      stopTimer();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [hasAnalyzing, load]);
 
   const handleRetry = async (incident: AuthorityIncident) => {
@@ -205,7 +314,7 @@ export function IncidentQueue() {
     }
   };
 
-  // Metrics computation
+  // Metrics computation for cards and tab counters
   const metrics = useMemo(() => {
     const total = incidents.length;
     const analyzing = incidents.filter((i) => i.status === "ANALYZING").length;
@@ -219,12 +328,12 @@ export function IncidentQueue() {
   const filteredIncidents = useMemo(() => {
     return incidents.filter((item) => {
       // Tab filter
-      if (filter === "ANALYZING" && item.status !== "ANALYZING") return false;
-      if (filter === "PENDING_REVIEW" && item.status !== "PENDING_REVIEW") return false;
-      if (filter === "SUBMITTED" && item.status !== "SUBMITTED") return false;
-      if (filter === "MANUAL_REVIEW" && !item.needs_manual_review) return false;
+      if (tab === "ANALYZING" && item.status !== "ANALYZING") return false;
+      if (tab === "PENDING_REVIEW" && item.status !== "PENDING_REVIEW") return false;
+      if (tab === "SUBMITTED" && item.status !== "SUBMITTED") return false;
+      if (tab === "MANUAL_REVIEW" && !item.needs_manual_review) return false;
 
-      // Search query
+      // Ephemeral text search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesCode = item.code.toLowerCase().includes(query);
@@ -237,7 +346,7 @@ export function IncidentQueue() {
       }
       return true;
     });
-  }, [incidents, filter, searchQuery]);
+  }, [incidents, tab, searchQuery]);
 
   return (
     <section className={styles.container}>
@@ -257,9 +366,14 @@ export function IncidentQueue() {
           <div className={styles.liveIndicator}>
             <span className={styles.livePulseDot} />
             <span>
-              {hasAnalyzing ? "AI Processing Active (Syncing 3s)" : "Live Feed Active"}
+              {hasAnalyzing ? "AI Processing Active (Syncing 3s)" : "Live Feed Active (8s)"}
             </span>
           </div>
+          {lastUpdatedAt && (
+            <span className={styles.lastUpdatedText}>
+              Updated {lastUpdatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </span>
+          )}
           <button
             type="button"
             className={styles.refreshBtn}
@@ -348,45 +462,45 @@ export function IncidentQueue() {
         </div>
       </div>
 
-      {/* Controls Bar: Filter Tabs & Search */}
+      {/* Controls Bar: Filter Tabs & Dropdowns & Search */}
       <div className={styles.controlsBar}>
         <div className={styles.filterTabs} role="tablist">
           <button
             type="button"
-            className={`${styles.tabBtn} ${filter === "ALL" ? styles.tabBtnActive : ""}`}
-            onClick={() => setFilter("ALL")}
+            className={`${styles.tabBtn} ${tab === "ALL" ? styles.tabBtnActive : ""}`}
+            onClick={() => setTab("ALL")}
           >
             <span>All Incidents</span>
             <span className={styles.tabCount}>{metrics.total}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filter === "ANALYZING" ? styles.tabBtnActive : ""}`}
-            onClick={() => setFilter("ANALYZING")}
+            className={`${styles.tabBtn} ${tab === "ANALYZING" ? styles.tabBtnActive : ""}`}
+            onClick={() => setTab("ANALYZING")}
           >
             <span>Analyzing</span>
             <span className={styles.tabCount}>{metrics.analyzing}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filter === "PENDING_REVIEW" ? styles.tabBtnActive : ""}`}
-            onClick={() => setFilter("PENDING_REVIEW")}
+            className={`${styles.tabBtn} ${tab === "PENDING_REVIEW" ? styles.tabBtnActive : ""}`}
+            onClick={() => setTab("PENDING_REVIEW")}
           >
             <span>Pending Review</span>
             <span className={styles.tabCount}>{metrics.pendingReview}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filter === "SUBMITTED" ? styles.tabBtnActive : ""}`}
-            onClick={() => setFilter("SUBMITTED")}
+            className={`${styles.tabBtn} ${tab === "SUBMITTED" ? styles.tabBtnActive : ""}`}
+            onClick={() => setTab("SUBMITTED")}
           >
             <span>Submitted</span>
             <span className={styles.tabCount}>{metrics.submitted}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filter === "MANUAL_REVIEW" ? styles.tabBtnActive : ""}`}
-            onClick={() => setFilter("MANUAL_REVIEW")}
+            className={`${styles.tabBtn} ${tab === "MANUAL_REVIEW" ? styles.tabBtnActive : ""}`}
+            onClick={() => setTab("MANUAL_REVIEW")}
           >
             <span>Needs Manual Review</span>
             <span className={styles.tabCount}>{metrics.manualReview}</span>
@@ -412,24 +526,41 @@ export function IncidentQueue() {
             </button>
           )}
         </div>
+
         <div className={styles.searchBox}>
           <select
             aria-label="Filter by priority"
             className={styles.searchInput}
             value={priorityFilter}
-            onChange={(event) => setPriorityFilter(event.target.value)}
+            onChange={(event) => setPriority(event.target.value)}
           >
             <option value="">All priorities</option>
-            {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((value) => <option key={value}>{value}</option>)}
+            {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
           </select>
           <select
             aria-label="Filter by hazard"
             className={styles.searchInput}
             value={hazardFilter}
-            onChange={(event) => setHazardFilter(event.target.value)}
+            onChange={(event) => setHazard(event.target.value)}
           >
             <option value="">All hazards</option>
-            {['BUILDING_COLLAPSE', 'EARTHQUAKE', 'FIRE', 'FLOOD', 'LANDSLIDE', 'ROAD_ACCIDENT', 'OTHER'].map((value) => <option key={value}>{value}</option>)}
+            {[
+              "BUILDING_COLLAPSE",
+              "EARTHQUAKE",
+              "FIRE",
+              "FLOOD",
+              "LANDSLIDE",
+              "ROAD_ACCIDENT",
+              "OTHER",
+            ].map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -439,7 +570,7 @@ export function IncidentQueue() {
         <div className={styles.tableToolbar}>
           <span className={styles.tableTitle}>Incident Queue</span>
           <span className={styles.tableMeta}>
-            Showing {filteredIncidents.length} of {incidents.length} incidents
+            Showing {filteredIncidents.length} incidents on page {page + 1}
           </span>
         </div>
 
@@ -448,15 +579,7 @@ export function IncidentQueue() {
             <div className={styles.emptyIcon}>🛡️</div>
             <div className={styles.emptyTitle}>No incidents reported yet.</div>
             <p className={styles.emptyText}>
-              Emergency calls and citizen disaster reports will appear here in real time.
-            </p>
-          </div>
-        ) : filteredIncidents.length === 0 ? (
-          <div className={styles.emptyState}>
-            <div className={styles.emptyIcon}>🔍</div>
-            <div className={styles.emptyTitle}>No matching incidents found.</div>
-            <p className={styles.emptyText}>
-              Try adjusting your filter tabs or search query.
+              Incoming reports from citizens will appear here in real time.
             </p>
           </div>
         ) : (
@@ -465,9 +588,9 @@ export function IncidentQueue() {
               <thead>
                 <tr>
                   <th>Incident</th>
-                  <th>Status</th>
                   <th>Priority</th>
                   <th>People</th>
+                  <th>Status</th>
                   <th>Analysis</th>
                   <th>Location</th>
                   <th>Emergency Description</th>
@@ -477,10 +600,12 @@ export function IncidentQueue() {
               <tbody>
                 {filteredIncidents.map((incident) => {
                   const isRetrying = retryingId === incident.id;
+                  const isNewlyAdded = newIncidentIds.has(incident.id);
+
                   return (
                     <tr
                       key={incident.id}
-                      className={styles.tableRow}
+                      className={`${styles.tableRow} ${isNewlyAdded ? styles.newRowHighlight : ""}`}
                       onClick={() => setSelectedIncident(incident)}
                     >
                       {/* Incident Code & Time */}
@@ -496,6 +621,7 @@ export function IncidentQueue() {
                         </div>
                       </td>
 
+                      {/* Priority */}
                       <td>
                         <span className={styles.urgencyBadge}>
                           {incident.effective_priority_level || "Pending"}
@@ -626,6 +752,29 @@ export function IncidentQueue() {
             </table>
           </div>
         )}
+
+        {/* Pagination Bar */}
+        <div className={styles.paginationBar}>
+          <button
+            type="button"
+            className={styles.paginationBtn}
+            onClick={() => setPage(page - 1)}
+            disabled={page === 0 || isLoading}
+          >
+            ← Previous
+          </button>
+          <span className={styles.paginationInfo}>
+            Page {page + 1}
+          </span>
+          <button
+            type="button"
+            className={styles.paginationBtn}
+            onClick={() => setPage(page + 1)}
+            disabled={incidents.length < PAGE_SIZE || isLoading}
+          >
+            Next →
+          </button>
+        </div>
       </div>
 
       {/* Incident Detail Modal */}
@@ -646,4 +795,30 @@ export function IncidentQueue() {
       />
     </section>
   );
+}
+
+function IncidentQueueWithRouter() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  return <IncidentQueueInternal searchParams={searchParams} setSearchParams={setSearchParams} />;
+}
+
+function IncidentQueueStandalone() {
+  const [searchParams, setSearchParamsState] = useState(() => new URLSearchParams());
+
+  const setSearchParams = useCallback(
+    (updater: (prev: URLSearchParams) => URLSearchParams) => {
+      setSearchParamsState((prev) => updater(prev));
+    },
+    []
+  );
+
+  return <IncidentQueueInternal searchParams={searchParams} setSearchParams={setSearchParams} />;
+}
+
+export function IncidentQueue() {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return <IncidentQueueWithRouter />;
+  }
+  return <IncidentQueueStandalone />;
 }

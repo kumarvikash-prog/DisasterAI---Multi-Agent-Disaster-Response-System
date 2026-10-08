@@ -3,6 +3,7 @@ import type {
   ApproveIncidentPayload,
   AuthorityIncident,
   AuthorityRecommendation,
+  IncidentStats,
   RejectIncidentPayload,
   ResolveIncidentPayload,
   TriageUpdatePayload,
@@ -12,6 +13,8 @@ export interface IncidentListFilters {
   status?: string;
   priority?: string;
   hazard?: string;
+  offset?: number;
+  limit?: number;
 }
 
 type AuthorityIncidentApiResponse = Omit<AuthorityIncident, "activeRecommendation"> & {
@@ -31,11 +34,17 @@ function normalizeAuthorityIncident(incident: AuthorityIncidentApiResponse): Aut
   };
 }
 
+export const getIncidentStats = () => apiClient.get<IncidentStats>("/incidents/stats");
+
 export const getAuthorityIncidents = async (filters: IncidentListFilters = {}) => {
-  const query = new URLSearchParams(
-    Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1])),
-  );
-  const suffix = query.size ? `?${query.toString()}` : "";
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.priority) params.set("priority", filters.priority);
+  if (filters.hazard) params.set("hazard", filters.hazard);
+  if (filters.offset !== undefined) params.set("offset", String(filters.offset));
+  if (filters.limit !== undefined) params.set("limit", String(filters.limit));
+
+  const suffix = params.toString() ? `?${params.toString()}` : "";
   const incidents = await apiClient.get<AuthorityIncidentApiResponse[]>(`/incidents${suffix}`);
   return incidents.map(normalizeAuthorityIncident);
 };

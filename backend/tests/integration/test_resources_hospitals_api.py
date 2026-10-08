@@ -274,6 +274,41 @@ def test_resources_summary_calculation(
     assert type_counts["MEDICAL_TEAM"]["total"] == 4
     assert type_counts["MEDICAL_TEAM"]["available"] == 4
     assert type_counts["MEDICAL_TEAM"]["assigned"] == 0
+    assert type_counts["AMBULANCE"]["needed"] == 0
+    assert data["total_needed"] == 0
+
+
+def test_resources_summary_demand_calculation(
+    api_client: TestClient,
+    test_users: dict[str, User],
+    db_session: Session,
+) -> None:
+    """Summary counts include needed resources from PENDING_REVIEW incidents."""
+    cookie = _auth_cookie(test_users["authority"])
+    from app.modules.incidents.models import Incident
+    from app.shared.enums import IncidentStatus
+
+    inc = Incident(
+        code="INC-DEMAND-1",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.PENDING_REVIEW.value,
+        required_resources={"AMBULANCE": 3, "fire_truck": 2},
+    )
+    db_session.add(inc)
+    db_session.commit()
+
+    r = api_client.get("/api/v1/resources/summary", cookies=cookie)
+    assert r.status_code == 200
+    data = r.json()
+
+    assert data["total_needed"] == 5
+    type_counts = {t["type"]: t for t in data["types"]}
+    assert type_counts["AMBULANCE"]["needed"] == 3
+    assert type_counts["FIRE_TRUCK"]["needed"] == 2
+    assert type_counts["RESCUE_TEAM"]["needed"] == 0
+    assert type_counts["MEDICAL_TEAM"]["needed"] == 0
+
 
 
 # ── Hospitals API & Boundary Tests ───────────────────────────────────────────

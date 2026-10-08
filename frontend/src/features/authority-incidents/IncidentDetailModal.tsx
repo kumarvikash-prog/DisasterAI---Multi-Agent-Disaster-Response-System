@@ -1,5 +1,10 @@
 import type { AuthorityIncident } from "./types";
-import { formatRelativeTime, formatResourceName, getHazardInfo } from "./utils";
+import {
+  formatExactDateTime,
+  formatIncidentTimestamp,
+  formatResourceName,
+  getHazardInfo,
+} from "./utils";
 import styles from "./incident-queue.module.css";
 
 interface IncidentDetailModalProps {
@@ -60,8 +65,11 @@ export function IncidentDetailModal({
 
             <div className={styles.gridItem}>
               <span className={styles.gridLabel}>Reported</span>
-              <span className={styles.gridValue}>
-                {formatRelativeTime(incident.created_at)}
+              <span
+                className={styles.gridValue}
+                title={formatExactDateTime(incident.created_at, true)}
+              >
+                {formatIncidentTimestamp(incident.created_at)}
               </span>
             </div>
 

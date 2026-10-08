@@ -9,7 +9,7 @@
  */
 
 import { useReportDetail } from "../hooks/useCitizenReports";
-import { formatSubmittedTime } from "../utils/formatTime";
+import { formatReportTimestamp, formatExactDateTime } from "../utils/formatTime";
 import styles from "../citizen-reports.module.css";
 
 interface ReportDetailProps {
@@ -76,8 +76,11 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
               {report.citizen_status}
             </span>
           </div>
-          <span className={styles.timeAgo}>
-            Submitted {formatSubmittedTime(report.created_at)}
+          <span
+            className={styles.timeAgo}
+            title={formatExactDateTime(report.created_at, true)}
+          >
+            Submitted {formatReportTimestamp(report.created_at)}
           </span>
         </div>
 

@@ -15,6 +15,38 @@ export function formatRelativeTime(isoTimestamp: string): string {
   }
 }
 
+export function formatExactDateTime(
+  isoTimestamp: string,
+  includeSeconds: boolean = false,
+): string {
+  try {
+    const d = new Date(isoTimestamp);
+    if (isNaN(d.getTime())) {
+      return "Unknown date";
+    }
+    return d.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      ...(includeSeconds ? { second: "2-digit" } : {}),
+      hour12: true,
+    });
+  } catch {
+    return "Unknown date";
+  }
+}
+
+export function formatIncidentTimestamp(
+  isoTimestamp: string,
+  includeSeconds: boolean = false,
+): string {
+  const exact = formatExactDateTime(isoTimestamp, includeSeconds);
+  const relative = formatRelativeTime(isoTimestamp);
+  return `${exact} (${relative})`;
+}
+
 const HAZARD_MAP: Record<string, { label: string; icon: string }> = {
   FIRE: { label: "Fire", icon: "🔥" },
   FLOOD: { label: "Flood", icon: "🌊" },

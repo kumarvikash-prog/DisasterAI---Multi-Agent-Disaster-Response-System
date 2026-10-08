@@ -3,7 +3,11 @@ import { ApiRequestError } from "../../shared/api/client";
 import { getAuthorityIncidents, reanalyzeIncident } from "./api";
 import { IncidentDetailModal } from "./IncidentDetailModal";
 import type { AuthorityIncident } from "./types";
-import { formatRelativeTime, getHazardInfo } from "./utils";
+import {
+  formatExactDateTime,
+  formatIncidentTimestamp,
+  getHazardInfo,
+} from "./utils";
 import styles from "./incident-queue.module.css";
 
 type FilterTab = "ALL" | "ANALYZING" | "PENDING_REVIEW" | "SUBMITTED" | "MANUAL_REVIEW";
@@ -324,8 +328,11 @@ export function IncidentQueue() {
                       <td>
                         <div className={styles.incidentCell}>
                           <span className={styles.incidentCode}>{incident.code}</span>
-                          <span className={styles.timeText}>
-                            {formatRelativeTime(incident.created_at)}
+                          <span
+                            className={styles.timeText}
+                            title={formatExactDateTime(incident.created_at, true)}
+                          >
+                            {formatIncidentTimestamp(incident.created_at)}
                           </span>
                         </div>
                       </td>

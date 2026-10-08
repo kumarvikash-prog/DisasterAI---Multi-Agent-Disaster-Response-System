@@ -143,71 +143,151 @@ export function IncidentDetailModal({
           </div>
 
           <div className={styles.sectionGroup}>
-            <div className={styles.sectionTitle}>Triage review</div>
+            <div className={styles.sectionTitle}>Triage Review & Authority Override</div>
             {validationError && <p className={styles.riskChip}>⚠️ {validationError}</p>}
             {incident.status === "ANALYZING" ? (
               <span className={styles.emptyNote}>Editing is disabled while AI analysis is running.</span>
             ) : (
-              <>
-              <label className={styles.gridLabel}>
-                People affected (leave blank for Unknown)
-                <input
-                  aria-label="People affected"
-                  className={styles.searchInput}
-                  type="number"
-                  min="0"
-                  value={peopleCount}
-                  onChange={(event) => setPeopleCount(event.target.value)}
-                  disabled={incident.status !== "PENDING_REVIEW" || isSaving}
-                />
-              </label>
-              <label className={styles.gridLabel}>
-                Hazards (comma-separated enum values)
-                <input aria-label="Hazards" className={styles.searchInput} value={hazards} onChange={(event) => setHazards(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
-              </label>
-              <label className={styles.gridLabel}>
-                Urgency
-                <select aria-label="Urgency" className={styles.searchInput} value={urgency} onChange={(event) => setUrgency(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving}>
-                  <option value="">Unspecified</option>
-                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => <option value={value} key={value}>{value}</option>)}
-                </select>
-              </label>
-              <label className={styles.gridLabel}>
-                Risk flags (comma-separated enum values)
-                <input aria-label="Risk flags" className={styles.searchInput} value={riskFlags} onChange={(event) => setRiskFlags(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
-              </label>
-              <label className={styles.gridLabel}>
-                Priority override
-                <select aria-label="Priority override" className={styles.searchInput} value={overrideLevel} onChange={(event) => setOverrideLevel(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving}>
-                  <option value="">No override</option>
-                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => <option value={value} key={value}>{value}</option>)}
-                </select>
-              </label>
-              <label className={styles.gridLabel}>
-                Override reason
-                <input aria-label="Override reason" className={styles.searchInput} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
-              </label>
-              <div className={styles.resourceGrid}>
-                {Object.entries(resourceCounts).map(([resource, count]) => (
-                  <label key={resource} className={styles.gridLabel}>
-                    {formatResourceName(resource)}
+              <div className={styles.triageFormContainer}>
+                <div className={styles.formGrid}>
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-people-count" className={styles.fieldLabel}>
+                      <span>People affected</span>
+                      <span className={styles.fieldHint}>(leave blank for unknown)</span>
+                    </label>
                     <input
-                      aria-label={formatResourceName(resource)}
-                      className={styles.searchInput}
+                      id="triage-people-count"
+                      aria-label="People affected"
+                      className={styles.formInput}
                       type="number"
                       min="0"
-                      max="10"
-                      value={count}
-                      onChange={(event) => {
-                        setResourceCountsTouched(true);
-                        setResourceCounts((previous) => ({ ...previous, [resource]: Number(event.target.value) }));
-                      }}
+                      placeholder="e.g. 5 (leave blank if unknown)"
+                      value={peopleCount}
+                      onChange={(event) => setPeopleCount(event.target.value)}
                       disabled={incident.status !== "PENDING_REVIEW" || isSaving}
                     />
-                  </label>
-                ))}
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-urgency" className={styles.fieldLabel}>
+                      <span>Urgency level</span>
+                    </label>
+                    <select
+                      id="triage-urgency"
+                      aria-label="Urgency"
+                      className={styles.formSelect}
+                      value={urgency}
+                      onChange={(event) => setUrgency(event.target.value)}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    >
+                      <option value="">Unspecified</option>
+                      {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => (
+                        <option value={value} key={value}>{value}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-hazards" className={styles.fieldLabel}>
+                      <span>Hazards</span>
+                      <span className={styles.fieldHint}>(comma-separated)</span>
+                    </label>
+                    <input
+                      id="triage-hazards"
+                      aria-label="Hazards"
+                      className={styles.formInput}
+                      placeholder="e.g. FIRE, FLOOD, LANDSLIDE"
+                      value={hazards}
+                      onChange={(event) => setHazards(event.target.value)}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    />
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-risk-flags" className={styles.fieldLabel}>
+                      <span>Risk flags</span>
+                      <span className={styles.fieldHint}>(comma-separated)</span>
+                    </label>
+                    <input
+                      id="triage-risk-flags"
+                      aria-label="Risk flags"
+                      className={styles.formInput}
+                      placeholder="e.g. TRAPPED_PEOPLE, FIRE_SPREADING"
+                      value={riskFlags}
+                      onChange={(event) => setRiskFlags(event.target.value)}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    />
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-priority-override" className={styles.fieldLabel}>
+                      <span>Priority override</span>
+                    </label>
+                    <select
+                      id="triage-priority-override"
+                      aria-label="Priority override"
+                      className={styles.formSelect}
+                      value={overrideLevel}
+                      onChange={(event) => setOverrideLevel(event.target.value)}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    >
+                      <option value="">No override</option>
+                      {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => (
+                        <option value={value} key={value}>{value}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label htmlFor="triage-override-reason" className={styles.fieldLabel}>
+                      <span>Override reason</span>
+                      <span className={styles.fieldHint}>(justification)</span>
+                    </label>
+                    <input
+                      id="triage-override-reason"
+                      aria-label="Override reason"
+                      className={styles.formInput}
+                      placeholder="Enter justification for manual changes..."
+                      value={overrideReason}
+                      onChange={(event) => setOverrideReason(event.target.value)}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    />
+                  </div>
+
+                  <div className={styles.resourceSection}>
+                    <div className={styles.resourceSectionTitle}>
+                      <span>Required response units</span>
+                      <span className={styles.fieldHint}>(target dispatch count 0-10)</span>
+                    </div>
+                    <div className={styles.resourceEditGrid}>
+                      {Object.entries(resourceCounts).map(([resource, count]) => (
+                        <div key={resource} className={styles.resourceCard}>
+                          <label htmlFor={`resource-${resource}`} className={styles.resourceCardHeader}>
+                            {formatResourceName(resource)}
+                          </label>
+                          <input
+                            id={`resource-${resource}`}
+                            aria-label={formatResourceName(resource)}
+                            className={styles.resourceNumberInput}
+                            type="number"
+                            min="0"
+                            max="10"
+                            value={count}
+                            onChange={(event) => {
+                              setResourceCountsTouched(true);
+                              setResourceCounts((previous) => ({
+                                ...previous,
+                                [resource]: Number(event.target.value),
+                              }));
+                            }}
+                            disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
-              </>
             )}
           </div>
 

@@ -62,7 +62,7 @@ def submit_report_workflow(
             status=IncidentStatus.SUBMITTED.value,
             location_text=data.location_text,
             people_count=data.people_count,
-            summary=data.description[:100],
+            summary=data.description[:500],
         )
 
         report = create_report(

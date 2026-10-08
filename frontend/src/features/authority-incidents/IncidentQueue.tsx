@@ -87,7 +87,7 @@ export function IncidentQueue() {
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesCode = item.code.toLowerCase().includes(query);
-        const matchesSummary = (item.summary || "").toLowerCase().includes(query);
+        const matchesSummary = (item.description || item.summary || "").toLowerCase().includes(query);
         const matchesLocation = (item.location_text || "").toLowerCase().includes(query);
         const matchesHazard = item.hazard_types.some((h) =>
           h.toLowerCase().includes(query)
@@ -307,7 +307,7 @@ export function IncidentQueue() {
                   <th>Status</th>
                   <th>Analysis</th>
                   <th>Location</th>
-                  <th>Summary</th>
+                  <th>Emergency Description</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -405,10 +405,13 @@ export function IncidentQueue() {
                         </div>
                       </td>
 
-                      {/* Summary */}
+                      {/* Emergency Description */}
                       <td>
-                        <div className={styles.summaryCell} title={incident.summary || ""}>
-                          {incident.summary || "—"}
+                        <div
+                          className={styles.summaryCell}
+                          title={incident.description || incident.summary || ""}
+                        >
+                          {incident.description || incident.summary || "—"}
                         </div>
                       </td>
 

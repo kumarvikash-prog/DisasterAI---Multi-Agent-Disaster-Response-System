@@ -97,6 +97,7 @@ def get_citizen_report(db: Session, report_id: uuid.UUID, user_id: uuid.UUID) ->
 
 def build_authority_incident_response(incident: Incident) -> AuthorityIncidentResponse:
     """Convert one incident without exposing report identity or AI provider data."""
+    full_description = incident.reports[0].description if incident.reports else None
     return AuthorityIncidentResponse(
         id=incident.id,
         code=incident.code,
@@ -106,6 +107,7 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         risk_flags=incident.risk_flags,
         required_resources=incident.required_resources,
         summary=incident.summary,
+        description=full_description or incident.summary,
         people_count=incident.people_count,
         location_text=incident.location_text,
         needs_manual_review=incident.needs_manual_review,

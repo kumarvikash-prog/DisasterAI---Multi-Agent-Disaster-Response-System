@@ -75,9 +75,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = ["-v", "--tb=short"]
+addopts = ["-v", "--tb=short", "-m", "not live and not live_db"]
 markers = [
     "live: marks tests that call the real LLM API (deselect with -m 'not live')",
+    "live_db: marks live PostgreSQL database verification tests (deselect with -m 'not live_db')",
     "integration: marks integration tests that require a real database",
 ]
 

@@ -85,6 +85,7 @@ class AuthorityIncidentResponse(BaseModel):
     risk_flags: list[str]
     required_resources: dict[str, int]
     summary: str | None
+    description: str | None = None
     people_count: int | None
     location_text: str | None
     needs_manual_review: bool

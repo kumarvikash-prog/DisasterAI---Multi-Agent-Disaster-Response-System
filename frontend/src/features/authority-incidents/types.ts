@@ -7,6 +7,7 @@ export interface AuthorityIncident {
   risk_flags: string[];
   required_resources: Record<string, number>;
   summary: string | null;
+  description?: string | null;
   people_count: number | null;
   location_text: string | null;
   needs_manual_review: boolean;

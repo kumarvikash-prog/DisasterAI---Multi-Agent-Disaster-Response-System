@@ -111,11 +111,20 @@ export function IncidentDetailModal({
           </div>
 
           <div className={styles.sectionGroup}>
-            <div className={styles.sectionTitle}>Situation Summary</div>
+            <div className={styles.sectionTitle}>Emergency Description</div>
             <div className={styles.summaryBox}>
-              {incident.summary || "Summary not generated yet."}
+              {incident.description || incident.summary || "No description provided."}
             </div>
           </div>
+
+          {incident.summary && incident.description && incident.summary !== incident.description && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>AI Situation Summary</div>
+              <div className={styles.summaryBox}>
+                {incident.summary}
+              </div>
+            </div>
+          )}
 
           {incident.risk_flags && incident.risk_flags.length > 0 && (
             <div className={styles.sectionGroup}>

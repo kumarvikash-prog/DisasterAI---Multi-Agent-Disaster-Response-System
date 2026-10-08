@@ -595,20 +595,16 @@
   line-height: 1.4;
 }
 
-/* Summary Cell */
+/* Description & Situation Summary Cell — preserves full text without trimming */
 .summaryCell {
-  max-width: 340px;
-  min-width: 240px;
+  max-width: 480px;
+  min-width: 260px;
   font-size: 0.8125rem;
-  line-height: 1.45;
-  color: #cbd5e1;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.5;
+  color: #e2e8f0;
   word-break: normal;
   overflow-wrap: break-word;
+  white-space: pre-wrap;
 }
 
 /* Action Cell */
@@ -821,6 +817,9 @@
   font-size: 0.875rem;
   color: #e2e8f0;
   line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .resourceGrid {

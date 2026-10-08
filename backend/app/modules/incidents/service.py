@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
+from app.modules.ai.models import AIAnalysis
 from app.modules.incidents.models import Incident, Report
 from app.modules.incidents.repository import (
     get_incident_for_authority,
@@ -19,8 +20,13 @@ from app.modules.incidents.repository import (
     list_reports_by_user_id,
     requeue_manual_review_incident,
 )
-from app.modules.incidents.schemas import AuthorityIncidentResponse, ReportResponse
-from app.shared.enums import IncidentStatus
+from app.modules.incidents.schemas import (
+    AuthorityIncidentResponse,
+    AuthorityRecommendationResponse,
+    ReportResponse,
+)
+from app.modules.recommendations.repository import get_active_recommendation
+from app.shared.enums import IncidentStatus, PriorityLevel
 
 _CITIZEN_STATUS_MAP: dict[str, str] = {
     IncidentStatus.SUBMITTED.value: "Under Review",
@@ -110,15 +116,76 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         description=full_description or incident.summary,
         people_count=incident.people_count,
         location_text=incident.location_text,
+        latitude=incident.latitude,
+        longitude=incident.longitude,
         needs_manual_review=incident.needs_manual_review,
         analysis_attempts=incident.analysis_attempts,
         created_at=incident.created_at,
+        priority_score=incident.priority_score,
+        priority_level=incident.priority_level,
+        priority_override_level=incident.priority_override_level,
+        priority_override_reason=incident.priority_override_reason,
+        effective_priority_level=incident.priority_override_level or incident.priority_level,
+        version=incident.version,
     )
 
 
-def list_authority_incidents(db: Session) -> list[AuthorityIncidentResponse]:
+def _recommendation_response(
+    db: Session, incident_id: uuid.UUID
+) -> AuthorityRecommendationResponse | None:
+    recommendation = get_active_recommendation(db, incident_id)
+    if recommendation is None:
+        return None
+    plan = recommendation.plan
+    selected = plan.get("selected_units", [])
+    shortfalls = plan.get("shortfalls", {})
+    warnings = plan.get("warnings", [])
+    return AuthorityRecommendationResponse(
+        id=recommendation.id,
+        status=recommendation.status,
+        requested=recommendation.requested,
+        selected_units=selected if isinstance(selected, list) else [],
+        shortfalls=shortfalls if isinstance(shortfalls, dict) else {},
+        warnings=warnings if isinstance(warnings, list) else [],
+        hospital=plan.get("hospital") if isinstance(plan.get("hospital"), dict) else None,
+        rationale=recommendation.rationale,
+        source=recommendation.source,
+        created_at=recommendation.created_at,
+    )
+
+
+def _latest_analysis_status(db: Session, incident_id: uuid.UUID) -> str | None:
+    stmt = (
+        sa.select(AIAnalysis.status)
+        .where(AIAnalysis.incident_id == incident_id)
+        .order_by(AIAnalysis.created_at.desc())
+        .limit(1)
+    )
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def _with_authority_detail(db: Session, incident: Incident) -> AuthorityIncidentResponse:
+    response = build_authority_incident_response(incident)
+    response.recommendation = _recommendation_response(db, incident.id)
+    response.analysis_status = _latest_analysis_status(db, incident.id)
+    return response
+
+
+def list_authority_incidents(
+    db: Session,
+    *,
+    status: str | None = None,
+    priority: PriorityLevel | str | None = None,
+    hazard: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
+) -> list[AuthorityIncidentResponse]:
     """Read the authority incident queue."""
-    return [build_authority_incident_response(i) for i in list_incidents_for_authority(db)]
+    priority_value = priority.value if isinstance(priority, PriorityLevel) else priority
+    incidents = list_incidents_for_authority(db, status=status, priority=priority_value)
+    if hazard is not None:
+        incidents = [incident for incident in incidents if hazard in incident.hazard_types]
+    return [_with_authority_detail(db, incident) for incident in incidents[offset : offset + limit]]
 
 
 def get_authority_incident(db: Session, incident_id: uuid.UUID) -> AuthorityIncidentResponse:
@@ -126,7 +193,7 @@ def get_authority_incident(db: Session, incident_id: uuid.UUID) -> AuthorityInci
     incident = get_incident_for_authority(db, incident_id)
     if incident is None:
         raise NotFoundError(message="Incident not found.")
-    return build_authority_incident_response(incident)
+    return _with_authority_detail(db, incident)
 
 
 def requeue_authority_analysis(db: Session, incident_id: uuid.UUID) -> None:

@@ -1,0 +1,193 @@
+"""Offline authority API coverage for M1.5 recommendation review and edits."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Generator
+from unittest.mock import patch
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.db import Base, get_session
+from app.core.security import encode_access_token
+from app.modules.incidents.models import Incident
+from app.modules.incidents.repository import create_incident, create_report
+from app.modules.recommendations.models import Recommendation
+from app.modules.resources.repository import create_resource
+from app.modules.users.models import User
+from app.shared.enums import IncidentStatus, ResourceType, Role
+
+
+@pytest.fixture()
+def db_session() -> Generator[Session, None, None]:
+    engine = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(engine)
+
+
+@pytest.fixture()
+def authority(db_session: Session) -> User:
+    user = User(
+        name="Authority",
+        email="authority-triage@example.com",
+        password_hash="x",
+        role=Role.AUTHORITY.value,
+    )
+    db_session.add(user)
+    db_session.commit()
+    return user
+
+
+@pytest.fixture()
+def api_client(
+    app: FastAPI, db_session: Session, authority: User
+) -> Generator[TestClient, None, None]:
+    def override_session() -> Generator[Session, None, None]:
+        yield db_session
+
+    def get_user(_db: Session, user_id: uuid.UUID) -> User | None:
+        return authority if user_id == authority.id else None
+
+    app.dependency_overrides[get_session] = override_session
+    with patch("app.core.deps.get_user_by_id", side_effect=get_user):
+        with TestClient(app, raise_server_exceptions=False) as client:
+            yield client
+    app.dependency_overrides.clear()
+
+
+def _cookie(authority: User) -> dict[str, str]:
+    return {"access_token": encode_access_token(str(authority.id), authority.role)}
+
+
+def _pending(db: Session, authority: User) -> Incident:
+    incident = create_incident(
+        db,
+        code="INC-API-001",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.PENDING_REVIEW.value,
+        people_count=None,
+        hazard_types=["FIRE"],
+        urgency="HIGH",
+        risk_flags=[],
+        required_resources={"ambulance": 0, "fire_truck": 1, "rescue_team": 0, "medical_team": 0},
+    )
+    create_report(
+        db,
+        incident_id=incident.id,
+        user_id=authority.id,
+        description="A confirmed fire has started in a market building.",
+        latitude=23.2,
+        longitude=77.4,
+        people_count=None,
+        idempotency_key=uuid.uuid4(),
+    )
+    create_resource(
+        db,
+        type=ResourceType.FIRE_TRUCK.value,
+        call_sign="FT-API-1",
+        home_base_name="Central",
+        home_latitude=23.2,
+        home_longitude=77.4,
+    )
+    db.commit()
+    return incident
+
+
+def test_patch_triage_creates_detail_recommendation_and_increments_version(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incident = _pending(db_session, authority)
+    response = api_client.patch(
+        f"/api/v1/incidents/{incident.id}/triage",
+        json={"expected_version": 1, "people_count": 10},
+        headers={"X-Requested-With": "fetch"},
+        cookies=_cookie(authority),
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["version"] == 2
+    assert body["priority_score"] is not None
+    assert body["recommendation"]["status"] == "ACTIVE"
+    assert body["recommendation"]["selected_units"][0]["call_sign"] == "FT-API-1"
+    assert body["people_count"] == 10
+
+
+def test_stale_patch_does_not_create_second_active_plan(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incident = _pending(db_session, authority)
+    headers = {"X-Requested-With": "fetch"}
+    first = api_client.patch(
+        f"/api/v1/incidents/{incident.id}/triage",
+        json={"expected_version": 1, "people_count": 2},
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert first.status_code == 200
+    stale = api_client.patch(
+        f"/api/v1/incidents/{incident.id}/triage",
+        json={"expected_version": 1, "people_count": 99},
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "STALE_VERSION"
+    assert len(db_session.execute(select(Recommendation)).scalars().all()) == 1
+
+
+def test_patch_validation_and_state_guards(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incident = _pending(db_session, authority)
+    headers = {"X-Requested-With": "fetch"}
+    invalid = api_client.patch(
+        f"/api/v1/incidents/{incident.id}/triage",
+        json={
+            "expected_version": 1,
+            "required_resources": {
+                "ambulance": 11,
+                "fire_truck": 0,
+                "rescue_team": 0,
+                "medical_team": 0,
+            },
+        },
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert invalid.status_code == 422
+    incident.status = IncidentStatus.ANALYZING.value
+    db_session.commit()
+    state = api_client.patch(
+        f"/api/v1/incidents/{incident.id}/triage",
+        json={"expected_version": 1},
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert state.status_code == 409
+    assert state.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
+
+
+def test_authority_list_filters_and_preserves_unknown_people(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incident = _pending(db_session, authority)
+    response = api_client.get(
+        "/api/v1/incidents?status=PENDING_REVIEW&hazard=FIRE", cookies=_cookie(authority)
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body[0]["id"] == str(incident.id)
+    assert body[0]["people_count"] is None

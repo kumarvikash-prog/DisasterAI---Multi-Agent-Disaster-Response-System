@@ -15,6 +15,7 @@ from app.core.db import Base
 from app.modules.ai.models import AIAnalysis
 from app.modules.audit.models import AuditLog
 from app.modules.incidents.repository import create_incident, create_report
+from app.modules.recommendations.models import Recommendation
 from app.modules.users.models import User
 from app.modules.workflow.run_analysis import run_analysis
 from app.shared.enums import AnalysisStatus, AuditAction, IncidentStatus, Role
@@ -89,6 +90,12 @@ def test_successful_workflow_persists_validated_analysis_and_audit(db_session: S
     assert updated.hazard_types == ["FIRE"]
     analysis = db_session.execute(select(AIAnalysis)).scalar_one()
     assert analysis.status == AnalysisStatus.SUCCESS.value
+    recommendation = db_session.execute(select(Recommendation)).scalar_one()
+    assert recommendation.status == "ACTIVE"
+    assert recommendation.source == "AI"
+    assert recommendation.requested["FIRE_TRUCK"] >= 1
+    assert updated.priority_score is not None
+    assert updated.priority_level is not None
     assert "description" not in analysis.input_snapshot
     actions = set(db_session.execute(select(AuditLog.action)).scalars())
     assert {AuditAction.ANALYSIS_STARTED.value, AuditAction.ANALYSIS_COMPLETED.value} <= actions
@@ -115,6 +122,7 @@ def test_failure_workflow_reaches_manual_review(db_session: Session) -> None:
     assert AuditAction.ANALYSIS_FAILED.value in set(
         db_session.execute(select(AuditLog.action)).scalars()
     )
+    assert db_session.execute(select(Recommendation)).scalars().all() == []
 
 
 def test_second_worker_cannot_claim_an_already_analyzing_incident(db_session: Session) -> None:

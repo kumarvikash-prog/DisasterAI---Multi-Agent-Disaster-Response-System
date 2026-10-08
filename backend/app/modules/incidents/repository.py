@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import case, func, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.modules.incidents.models import Incident, Report
@@ -77,19 +77,39 @@ def get_incident_by_id(db: Session, incident_id: uuid.UUID) -> Incident | None:
     return db.get(Incident, incident_id)
 
 
+def get_incident_for_update(db: Session, incident_id: uuid.UUID) -> Incident | None:
+    """Lock an incident for a single recompute transaction where supported."""
+    stmt = select(Incident).where(Incident.id == incident_id).with_for_update()
+    return db.execute(stmt).scalars().first()
+
+
 def get_incident_by_code(db: Session, code: str) -> Incident | None:
     """Return an incident by unique human-readable code (e.g. INC-000001), or None."""
     stmt = select(Incident).where(Incident.code == code)
     return db.execute(stmt).scalars().first()
 
 
-def list_incidents_for_authority(db: Session) -> Sequence[Incident]:
+def list_incidents_for_authority(
+    db: Session, *, status: str | None = None, priority: str | None = None
+) -> Sequence[Incident]:
     """Return the authority queue with report data loaded for safe presentation."""
+    effective_priority = func.coalesce(Incident.priority_override_level, Incident.priority_level)
+    priority_rank = case(
+        (effective_priority == "CRITICAL", 4),
+        (effective_priority == "HIGH", 3),
+        (effective_priority == "MEDIUM", 2),
+        (effective_priority == "LOW", 1),
+        else_=0,
+    )
     stmt = (
         select(Incident)
         .options(joinedload(Incident.reports))
-        .order_by(Incident.created_at.desc())
+        .order_by(priority_rank.desc(), Incident.created_at.asc())
     )
+    if status is not None:
+        stmt = stmt.where(Incident.status == status)
+    if priority is not None:
+        stmt = stmt.where(effective_priority == priority)
     return db.execute(stmt).unique().scalars().all()
 
 
@@ -162,6 +182,8 @@ def finalize_incident_analysis(
     required_resources: dict[str, Any] | None,
     summary: str | None,
     needs_manual_review: bool,
+    priority_score: int | None = None,
+    priority_level: str | None = None,
 ) -> bool:
     """Move ANALYZING to PENDING_REVIEW only if this worker still owns the state."""
     values: dict[str, Any] = {
@@ -178,6 +200,8 @@ def finalize_incident_analysis(
                 "summary": summary,
             }
         )
+    if priority_score is not None and priority_level is not None:
+        values.update({"priority_score": priority_score, "priority_level": priority_level})
     result = db.execute(
         update(Incident)
         .where(Incident.id == incident_id, Incident.status == IncidentStatus.ANALYZING.value)

@@ -16,12 +16,23 @@ from app.modules.ai import analyze_report
 from app.modules.ai.agents.analysis import PROMPT_VERSION
 from app.modules.ai.models import AIAnalysis
 from app.modules.audit.service import record_audit
+from app.modules.hospitals.repository import list_hospitals
 from app.modules.incidents.repository import (
     claim_incident_for_analysis,
     finalize_incident_analysis,
+    get_incident_by_id,
     load_analysis_input,
 )
-from app.shared.enums import ActorType, AnalysisStatus, AuditAction
+from app.modules.recommendations.repository import create_recommendation
+from app.modules.resources.repository import list_resources
+from app.modules.triage import (
+    AvailableHospital,
+    AvailableUnit,
+    RecommendationSource,
+    TriageInput,
+    build_recommendation,
+)
+from app.shared.enums import ActorType, AnalysisStatus, AuditAction, ResourceStatus, ResourceType
 
 SessionFactory = Callable[[], Session]
 logger = logging.getLogger(__name__)
@@ -30,6 +41,86 @@ logger = logging.getLogger(__name__)
 def _provider_metadata() -> tuple[str, str]:
     """Return safe configured provider metadata for the analysis audit record."""
     return settings.LLM_PROVIDER, settings.LLM_MODEL or "default"
+
+
+def _unit_snapshot(unit: Any) -> dict[str, object]:
+    return {
+        "id": str(unit.id),
+        "type": unit.type,
+        "call_sign": unit.call_sign,
+        "latitude": unit.home_latitude,
+        "longitude": unit.home_longitude,
+        "is_available": unit.status == ResourceStatus.AVAILABLE.value,
+    }
+
+
+def _hospital_snapshot(hospital: Any) -> dict[str, object]:
+    return {
+        "id": str(hospital.id),
+        "name": hospital.name,
+        "latitude": hospital.latitude,
+        "longitude": hospital.longitude,
+        "available_beds": hospital.available_beds,
+    }
+
+
+def _fallback_triage(
+    *,
+    output: dict[str, Any],
+    incident_latitude: float,
+    incident_longitude: float,
+    people_count: int | None,
+    unit_snapshot: list[dict[str, object]],
+    hospital_snapshot: list[dict[str, object]],
+) -> dict[str, object]:
+    """Compatibility path for a mocked/pre-M1.5 graph result in offline tests."""
+    units = [
+        AvailableUnit(
+            id=str(item["id"]),
+            type=ResourceType(str(item["type"])),
+            call_sign=str(item["call_sign"]),
+            latitude=cast(float, item["latitude"]),
+            longitude=cast(float, item["longitude"]),
+            is_available=bool(item["is_available"]),
+        )
+        for item in unit_snapshot
+    ]
+    hospitals = [
+        AvailableHospital(
+            id=str(item["id"]),
+            name=str(item["name"]),
+            latitude=cast(float, item["latitude"]),
+            longitude=cast(float, item["longitude"]),
+            available_beds=cast(int, item["available_beds"]),
+        )
+        for item in hospital_snapshot
+    ]
+    recommendation = build_recommendation(
+        TriageInput(
+            latitude=incident_latitude,
+            longitude=incident_longitude,
+            people_count=people_count,
+            hazard_types=cast(list[str], output["hazard_types"]),
+            urgency=cast(str | None, output.get("urgency")),
+            risk_flags=cast(list[str], output.get("risk_flags", [])),
+            required_resources=cast(dict[str, int], output.get("required_resources", {})),
+        ),
+        units,
+        hospitals,
+        source=RecommendationSource.AI,
+    )
+    return {
+        "priority_score": recommendation.priority_score,
+        "priority_level": recommendation.priority_level.value,
+        "effective_priority_level": recommendation.effective_priority_level.value,
+        "requested_resources": recommendation.requested_resources,
+        "selected_units": recommendation.selected_units,
+        "shortfalls": recommendation.shortfalls,
+        "warnings": recommendation.warnings,
+        "hospital": recommendation.hospital,
+        "rationale": recommendation.rationale,
+        "source": recommendation.source.value,
+    }
 
 
 def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = SessionLocal) -> bool:
@@ -90,6 +181,11 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
     input_session = session_factory()
     try:
         analysis_input = load_analysis_input(input_session, incident_id)
+        incident = get_incident_by_id(input_session, incident_id)
+        unit_snapshot = [_unit_snapshot(unit) for unit in list_resources(input_session)]
+        hospital_snapshot = [
+            _hospital_snapshot(hospital) for hospital in list_hospitals(input_session)
+        ]
     finally:
         input_session.close()
     logger.info(
@@ -102,7 +198,7 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
     )
 
     started = time.monotonic()
-    if analysis_input is None:
+    if analysis_input is None or incident is None:
         graph_result: dict[str, Any] = {
             "route": "failure",
             "error_code": "MISSING_REPORT",
@@ -120,6 +216,10 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
                     description=description,
                     people_count=people_count,
                     location_text=location_text,
+                    incident_latitude=incident.latitude,
+                    incident_longitude=incident.longitude,
+                    available_units=unit_snapshot,
+                    available_hospitals=hospital_snapshot,
                 )
             )
         except Exception as exc:
@@ -155,6 +255,7 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
     )
 
     # Phase C: guarded, short persistence transaction.  It cannot overwrite a moved incident.
+    assert incident is not None
     persist_session = session_factory()
     try:
         logger.info(
@@ -167,8 +268,33 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             input_snapshot = {}
         output = graph_result.get("output")
         succeeded = graph_result.get("route") == "success" and isinstance(output, dict)
+        triage: dict[str, object] | None = None
+        if succeeded:
+            candidate = graph_result.get("triage")
+            triage = candidate if isinstance(candidate, dict) else _fallback_triage(
+                output=cast(dict[str, Any], output),
+                incident_latitude=incident.latitude,
+                incident_longitude=incident.longitude,
+                people_count=people_count,
+                unit_snapshot=unit_snapshot,
+                hospital_snapshot=hospital_snapshot,
+            )
+            required_keys = {
+                "priority_score",
+                "priority_level",
+                "requested_resources",
+                "selected_units",
+                "shortfalls",
+                "warnings",
+                "rationale",
+                "source",
+            }
+            if not required_keys.issubset(triage):
+                succeeded = False
+                graph_result["error_code"] = "INVALID_TRIAGE_RESULT"
         if succeeded:
             output = cast(dict[str, Any], output)
+            assert triage is not None
             finalized = finalize_incident_analysis(
                 persist_session,
                 incident_id=incident_id,
@@ -178,6 +304,8 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
                 required_resources=dict(output["required_resources"]),
                 summary=str(output["summary"]),
                 needs_manual_review=False,
+                priority_score=cast(int, triage["priority_score"]),
+                priority_level=str(triage["priority_level"]),
             )
             analysis_status = AnalysisStatus.SUCCESS
             error_code: str | None = None
@@ -219,6 +347,43 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
             latency_ms=latency_ms,
         )
         persist_session.add(analysis)
+        if succeeded:
+            assert triage is not None
+            recommendation = create_recommendation(
+                persist_session,
+                incident_id=incident_id,
+                plan={
+                    "selected_units": triage["selected_units"],
+                    "shortfalls": triage["shortfalls"],
+                    "warnings": triage["warnings"],
+                    "hospital": triage.get("hospital"),
+                    "effective_priority_level": triage["effective_priority_level"],
+                },
+                requested=cast(dict[str, Any], triage["requested_resources"]),
+                rationale=str(triage["rationale"]),
+                source=str(triage["source"]),
+            )
+            record_audit(
+                persist_session,
+                actor_type=ActorType.SYSTEM,
+                action=AuditAction.PRIORITY_COMPUTED,
+                entity_type="incident",
+                entity_id=incident_id,
+                incident_id=incident_id,
+                details={
+                    "priority_score": triage["priority_score"],
+                    "priority_level": triage["priority_level"],
+                },
+            )
+            record_audit(
+                persist_session,
+                actor_type=ActorType.SYSTEM,
+                action=AuditAction.RECOMMENDATION_CREATED,
+                entity_type="recommendation",
+                entity_id=recommendation.id,
+                incident_id=incident_id,
+                details={"source": triage["source"], "warnings": triage["warnings"]},
+            )
         record_audit(
             persist_session,
             actor_type=ActorType.AI if succeeded else ActorType.SYSTEM,

@@ -28,7 +28,14 @@ def _default_graph() -> CompiledStateGraph:
 
 
 def analyze_report(
-    *, description: str, people_count: int | None, location_text: str | None
+    *,
+    description: str,
+    people_count: int | None,
+    location_text: str | None,
+    incident_latitude: float | None = None,
+    incident_longitude: float | None = None,
+    available_units: list[dict[str, object]] | None = None,
+    available_hospitals: list[dict[str, object]] | None = None,
 ) -> AnalysisGraphState:
     """Run the graph from plain permitted report fields and return plain state."""
     return cast(
@@ -38,6 +45,10 @@ def analyze_report(
                 "description": description,
                 "people_count": people_count,
                 "location_text": location_text,
+                "incident_latitude": incident_latitude if incident_latitude is not None else 0.0,
+                "incident_longitude": incident_longitude if incident_longitude is not None else 0.0,
+                "available_units": available_units or [],
+                "available_hospitals": available_hospitals or [],
             }
         ),
     )

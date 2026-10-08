@@ -1,4 +1,5 @@
-import type { AuthorityIncident } from "./types";
+import { useState } from "react";
+import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
   formatExactDateTime,
   formatIncidentTimestamp,
@@ -12,6 +13,9 @@ interface IncidentDetailModalProps {
   onClose: () => void;
   onRetry: (incident: AuthorityIncident) => Promise<void>;
   isRetrying: boolean;
+  onSaveTriage: (incident: AuthorityIncident, payload: Omit<TriageUpdatePayload, "expected_version">) => Promise<void>;
+  isSaving: boolean;
+  validationError: string;
 }
 
 export function IncidentDetailModal({
@@ -19,7 +23,28 @@ export function IncidentDetailModal({
   onClose,
   onRetry,
   isRetrying,
+  onSaveTriage,
+  isSaving,
+  validationError,
 }: IncidentDetailModalProps) {
+  const [peopleCount, setPeopleCount] = useState(
+    incident?.people_count === null || incident?.people_count === undefined
+      ? ""
+      : String(incident.people_count)
+  );
+  const [hazards, setHazards] = useState(incident?.hazard_types.join(", ") || "");
+  const [riskFlags, setRiskFlags] = useState(incident?.risk_flags.join(", ") || "");
+  const [urgency, setUrgency] = useState(incident?.urgency || "");
+  const [overrideLevel, setOverrideLevel] = useState(incident?.priority_override_level || "");
+  const [overrideReason, setOverrideReason] = useState(incident?.priority_override_reason || "");
+  const [resourceCounts, setResourceCounts] = useState<Record<string, number>>({
+    ambulance: incident?.required_resources.ambulance ?? 0,
+    fire_truck: incident?.required_resources.fire_truck ?? 0,
+    rescue_team: incident?.required_resources.rescue_team ?? 0,
+    medical_team: incident?.required_resources.medical_team ?? 0,
+  });
+  const [resourceCountsTouched, setResourceCountsTouched] = useState(false);
+
   if (!incident) return null;
 
   const hasResources =
@@ -56,6 +81,15 @@ export function IncidentDetailModal({
           </div>
 
           <div className={styles.gridDetails}>
+            <div className={styles.gridItem}>
+              <span className={styles.gridLabel}>Priority</span>
+              <span className={styles.gridValue}>
+                {incident.effective_priority_level || "Pending"}
+                {incident.priority_score !== null && incident.priority_score !== undefined
+                  ? ` · ${incident.priority_score}/100`
+                  : ""}
+              </span>
+            </div>
             <div className={styles.gridItem}>
               <span className={styles.gridLabel}>Urgency</span>
               <span className={`${styles.urgencyBadge} ${incident.urgency ? styles[`urgency_${incident.urgency.toUpperCase()}`] : ""}`}>
@@ -96,7 +130,85 @@ export function IncidentDetailModal({
             <div className={styles.sectionTitle}>Location</div>
             <div className={styles.locationBox}>
               📍 {incident.location_text || "No landmark text provided"}
+              <br />
+              {incident.latitude.toFixed(5)}, {incident.longitude.toFixed(5)} · {" "}
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${incident.latitude}&mlon=${incident.longitude}#map=16/${incident.latitude}/${incident.longitude}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open in OpenStreetMap
+              </a>
             </div>
+          </div>
+
+          <div className={styles.sectionGroup}>
+            <div className={styles.sectionTitle}>Triage review</div>
+            {validationError && <p className={styles.riskChip}>⚠️ {validationError}</p>}
+            {incident.status === "ANALYZING" ? (
+              <span className={styles.emptyNote}>Editing is disabled while AI analysis is running.</span>
+            ) : (
+              <>
+              <label className={styles.gridLabel}>
+                People affected (leave blank for Unknown)
+                <input
+                  aria-label="People affected"
+                  className={styles.searchInput}
+                  type="number"
+                  min="0"
+                  value={peopleCount}
+                  onChange={(event) => setPeopleCount(event.target.value)}
+                  disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                />
+              </label>
+              <label className={styles.gridLabel}>
+                Hazards (comma-separated enum values)
+                <input aria-label="Hazards" className={styles.searchInput} value={hazards} onChange={(event) => setHazards(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
+              </label>
+              <label className={styles.gridLabel}>
+                Urgency
+                <select aria-label="Urgency" className={styles.searchInput} value={urgency} onChange={(event) => setUrgency(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving}>
+                  <option value="">Unspecified</option>
+                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => <option value={value} key={value}>{value}</option>)}
+                </select>
+              </label>
+              <label className={styles.gridLabel}>
+                Risk flags (comma-separated enum values)
+                <input aria-label="Risk flags" className={styles.searchInput} value={riskFlags} onChange={(event) => setRiskFlags(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
+              </label>
+              <label className={styles.gridLabel}>
+                Priority override
+                <select aria-label="Priority override" className={styles.searchInput} value={overrideLevel} onChange={(event) => setOverrideLevel(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving}>
+                  <option value="">No override</option>
+                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => <option value={value} key={value}>{value}</option>)}
+                </select>
+              </label>
+              <label className={styles.gridLabel}>
+                Override reason
+                <input aria-label="Override reason" className={styles.searchInput} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} disabled={incident.status !== "PENDING_REVIEW" || isSaving} />
+              </label>
+              <div className={styles.resourceGrid}>
+                {Object.entries(resourceCounts).map(([resource, count]) => (
+                  <label key={resource} className={styles.gridLabel}>
+                    {formatResourceName(resource)}
+                    <input
+                      aria-label={formatResourceName(resource)}
+                      className={styles.searchInput}
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={count}
+                      onChange={(event) => {
+                        setResourceCountsTouched(true);
+                        setResourceCounts((previous) => ({ ...previous, [resource]: Number(event.target.value) }));
+                      }}
+                      disabled={incident.status !== "PENDING_REVIEW" || isSaving}
+                    />
+                  </label>
+                ))}
+              </div>
+              </>
+            )}
           </div>
 
           <div className={styles.sectionGroup}>
@@ -117,6 +229,32 @@ export function IncidentDetailModal({
               )}
             </div>
           </div>
+
+          {incident.recommendation && (
+            <div className={styles.sectionGroup}>
+              <div className={styles.sectionTitle}>Recommended plan</div>
+              <div className={styles.resourceGrid}>
+                {Object.entries(incident.recommendation.requested).map(([resource, count]) => (
+                  <div key={resource} className={styles.resourceItem}>
+                    <span className={styles.resourceName}>{formatResourceName(resource)}</span>
+                    <span className={styles.resourceCount}>{count}</span>
+                  </div>
+                ))}
+              </div>
+              {incident.recommendation.selected_units.length > 0 ? (
+                <ul>
+                  {incident.recommendation.selected_units.map((unit) => (
+                    <li key={unit.id}>
+                      {unit.call_sign} — {unit.distance_km} km, ETA {unit.eta_minutes} min (estimated straight-line)
+                    </li>
+                  ))}
+                </ul>
+              ) : <span className={styles.emptyNote}>No units selected.</span>}
+              <p>{incident.recommendation.hospital ? `Hospital: ${incident.recommendation.hospital.name} (${incident.recommendation.hospital.distance_km} km)` : "No hospital recommendation."}</p>
+              {incident.recommendation.warnings.map((warning) => <p key={warning} className={styles.riskChip}>⚠️ {warning}</p>)}
+              <div className={styles.summaryBox}>{incident.recommendation.rationale}</div>
+            </div>
+          )}
 
           <div className={styles.sectionGroup}>
             <div className={styles.sectionTitle}>Emergency Description</div>
@@ -173,6 +311,26 @@ export function IncidentDetailModal({
               disabled={isRetrying}
             >
               {isRetrying ? "Scheduling..." : "🔄 Retry AI Analysis"}
+            </button>
+          )}
+          {incident.status === "PENDING_REVIEW" && (
+            <button
+              type="button"
+              className={styles.viewBtn}
+              onClick={() => void onSaveTriage(incident, {
+                people_count: peopleCount === "" ? null : Number(peopleCount),
+                hazard_types: hazards.split(",").map((value) => value.trim()).filter(Boolean),
+                urgency: urgency || null,
+                risk_flags: riskFlags.split(",").map((value) => value.trim()).filter(Boolean),
+                ...(resourceCountsTouched || !incident.needs_manual_review
+                  ? { required_resources: resourceCounts }
+                  : {}),
+                priority_override_level: overrideLevel || null,
+                priority_override_reason: overrideReason || null,
+              })}
+              disabled={isSaving}
+            >
+              {isSaving ? "Saving..." : "Save triage changes"}
             </button>
           )}
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>

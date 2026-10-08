@@ -40,6 +40,7 @@ from app.modules.audit.models import AuditLog  # noqa: F401, E402
 from app.modules.hospitals.models import Hospital  # noqa: F401, E402
 from app.modules.incidents.models import Incident, Report  # noqa: F401, E402
 from app.modules.resources.models import Resource  # noqa: F401, E402
+from app.modules.recommendations.models import Recommendation  # noqa: F401, E402
 
 # Import all models so Alembic autogenerate sees them in Base.metadata
 from app.modules.users.models import RefreshToken, User  # noqa: F401, E402

@@ -115,6 +115,9 @@ class Incident(Base):
     destination_hospital = relationship("Hospital", foreign_keys=[destination_hospital_id])
     reviewer = relationship("User", foreign_keys=[reviewed_by])
     audit_logs = relationship("AuditLog", back_populates="incident")
+    recommendations = relationship(
+        "Recommendation", back_populates="incident", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         CheckConstraint(
@@ -218,3 +221,7 @@ class Report(Base):
         Index("ix_reports_incident_id", "incident_id"),
         Index("ix_reports_user_id_created_at", "user_id", "created_at"),
     )
+
+
+# Register the string-based relationship target whenever incident models load.
+from app.modules.recommendations.models import Recommendation as Recommendation  # noqa: E402, F401

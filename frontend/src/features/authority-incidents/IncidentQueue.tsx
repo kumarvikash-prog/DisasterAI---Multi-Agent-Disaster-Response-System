@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiRequestError } from "../../shared/api/client";
-import { getAuthorityIncidents, reanalyzeIncident } from "./api";
+import { getAuthorityIncidents, reanalyzeIncident, updateIncidentTriage } from "./api";
 import { IncidentDetailModal } from "./IncidentDetailModal";
-import type { AuthorityIncident } from "./types";
+import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
   formatExactDateTime,
   formatIncidentTimestamp,
@@ -17,14 +17,22 @@ export function IncidentQueue() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<FilterTab>("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [hazardFilter, setHazardFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIncident, setSelectedIncident] = useState<AuthorityIncident | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState("");
 
   const load = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true);
     try {
-      const data = await getAuthorityIncidents();
+      const data = await getAuthorityIncidents({
+        status: filter === "ALL" || filter === "MANUAL_REVIEW" ? undefined : filter,
+        priority: priorityFilter || undefined,
+        hazard: hazardFilter || undefined,
+      });
       setIncidents(data);
       setError("");
     } catch {
@@ -32,7 +40,7 @@ export function IncidentQueue() {
     } finally {
       if (showLoading) setIsLoading(false);
     }
-  }, []);
+  }, [filter, priorityFilter, hazardFilter]);
 
   const hasAnalyzing = incidents.some((incident) => incident.status === "ANALYZING");
 
@@ -65,6 +73,44 @@ export function IncidentQueue() {
       );
     } finally {
       setRetryingId(null);
+    }
+  };
+
+  const handleSaveTriage = async (
+    incident: AuthorityIncident,
+    payload: Omit<TriageUpdatePayload, "expected_version">,
+  ) => {
+    if (incident.version === undefined) return;
+    setSavingId(incident.id);
+    try {
+      const updated = await updateIncidentTriage(incident.id, {
+        expected_version: incident.version,
+        ...payload,
+      });
+      setSelectedIncident(updated);
+      await load(false);
+      setError("");
+      setValidationError("");
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.error.code === "STALE_VERSION") {
+        setError("Another authority session changed this incident. The queue has been refreshed.");
+        await load(false);
+      } else if (err instanceof ApiRequestError && err.error.code === "INVALID_STATE_TRANSITION") {
+        setError("This incident is no longer available for triage editing.");
+        await load(false);
+      } else {
+        if (err instanceof ApiRequestError && err.status === 422) {
+          const fields = err.error.details.fields;
+          setValidationError(
+            typeof fields === "object" && fields !== null
+              ? Object.values(fields).filter((value): value is string => typeof value === "string").join(" ")
+              : err.error.message,
+          );
+        }
+        setError(err instanceof ApiRequestError ? err.error.message : "Unable to save triage changes.");
+      }
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -275,6 +321,26 @@ export function IncidentQueue() {
             </button>
           )}
         </div>
+        <div className={styles.searchBox}>
+          <select
+            aria-label="Filter by priority"
+            className={styles.searchInput}
+            value={priorityFilter}
+            onChange={(event) => setPriorityFilter(event.target.value)}
+          >
+            <option value="">All priorities</option>
+            {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((value) => <option key={value}>{value}</option>)}
+          </select>
+          <select
+            aria-label="Filter by hazard"
+            className={styles.searchInput}
+            value={hazardFilter}
+            onChange={(event) => setHazardFilter(event.target.value)}
+          >
+            <option value="">All hazards</option>
+            {['BUILDING_COLLAPSE', 'EARTHQUAKE', 'FIRE', 'FLOOD', 'LANDSLIDE', 'ROAD_ACCIDENT', 'OTHER'].map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </div>
       </div>
 
       {/* Table Card */}
@@ -309,6 +375,8 @@ export function IncidentQueue() {
                 <tr>
                   <th>Incident</th>
                   <th>Status</th>
+                  <th>Priority</th>
+                  <th>People</th>
                   <th>Analysis</th>
                   <th>Location</th>
                   <th>Emergency Description</th>
@@ -336,6 +404,17 @@ export function IncidentQueue() {
                           </span>
                         </div>
                       </td>
+
+                      <td>
+                        <span className={styles.urgencyBadge}>
+                          {incident.effective_priority_level || "Pending"}
+                          {incident.priority_score !== null && incident.priority_score !== undefined
+                            ? ` · ${incident.priority_score}`
+                            : ""}
+                        </span>
+                      </td>
+
+                      <td>{incident.people_count === null ? "Unknown" : incident.people_count}</td>
 
                       {/* Status */}
                       <td>
@@ -464,6 +543,9 @@ export function IncidentQueue() {
         onClose={() => setSelectedIncident(null)}
         onRetry={handleRetry}
         isRetrying={retryingId === selectedIncident?.id}
+        onSaveTriage={handleSaveTriage}
+        isSaving={savingId === selectedIncident?.id}
+        validationError={validationError}
       />
     </section>
   );

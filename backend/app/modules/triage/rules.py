@@ -73,7 +73,7 @@ def _resource_type(value: object) -> ResourceType | None:
     if not isinstance(value, str):
         return None
     try:
-        return ResourceType(value)
+        return ResourceType(value.upper())
     except ValueError:
         return None
 

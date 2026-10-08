@@ -18,6 +18,8 @@ const mockIncidents: AuthorityIncident[] = [
     description: "There is a fire near the main market. Several people are inside the affected building.",
     people_count: 5,
     location_text: "Near Main Market",
+    latitude: 23.2,
+    longitude: 77.4,
     needs_manual_review: false,
     analysis_attempts: 0,
     created_at: new Date(Date.now() - 120000).toISOString(),
@@ -34,6 +36,8 @@ const mockIncidents: AuthorityIncident[] = [
     description: "Fire broke out near railway station, in a restaurant where people where having meals. Almost 30 people affected. Send out medical team now and firefighters as soon as possible.",
     people_count: 8,
     location_text: "Central Market",
+    latitude: 23.2,
+    longitude: 77.4,
     needs_manual_review: false,
     analysis_attempts: 1,
     created_at: new Date(Date.now() - 60000).toISOString(),
@@ -50,6 +54,8 @@ const mockIncidents: AuthorityIncident[] = [
     description: "Unclear emergency description.",
     people_count: null,
     location_text: null,
+    latitude: 23.2,
+    longitude: 77.4,
     needs_manual_review: true,
     analysis_attempts: 3,
     created_at: new Date(Date.now() - 300000).toISOString(),
@@ -140,6 +146,9 @@ describe("IncidentQueue Component", () => {
         onClose={() => {}}
         onRetry={async () => {}}
         isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
       />
     );
 

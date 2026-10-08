@@ -6,7 +6,9 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.shared.enums import HazardType, PriorityLevel, RiskFlag, Urgency
 
 
 class ReportCreate(BaseModel):
@@ -88,8 +90,66 @@ class AuthorityIncidentResponse(BaseModel):
     description: str | None = None
     people_count: int | None
     location_text: str | None
+    latitude: float
+    longitude: float
     needs_manual_review: bool
     analysis_attempts: int
     created_at: datetime
+    priority_score: int | None = None
+    priority_level: str | None = None
+    priority_override_level: str | None = None
+    priority_override_reason: str | None = None
+    effective_priority_level: str | None = None
+    version: int = 1
+    recommendation: AuthorityRecommendationResponse | None = None
+    analysis_status: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class AuthorityRecommendationResponse(BaseModel):
+    """Current advisory recommendation safe for authority review."""
+
+    id: uuid.UUID
+    status: str
+    requested: dict[str, int]
+    selected_units: list[dict[str, Any]]
+    shortfalls: dict[str, int]
+    warnings: list[str]
+    hospital: dict[str, Any] | None
+    rationale: str
+    source: str
+    created_at: datetime
+
+
+class TriageResourceCounts(BaseModel):
+    """Strict authority-entered counts; unlike AI input, invalid values are rejected."""
+
+    model_config = {"extra": "forbid"}
+
+    ambulance: int = Field(ge=0, le=10)
+    fire_truck: int = Field(ge=0, le=10)
+    rescue_team: int = Field(ge=0, le=10)
+    medical_team: int = Field(ge=0, le=10)
+
+
+class TriageUpdate(BaseModel):
+    """Authority edit request, guarded by an explicit optimistic-lock version."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_version: int = Field(ge=1)
+    people_count: int | None = Field(default=None, ge=0, le=100_000)
+    hazard_types: list[HazardType] | None = None
+    urgency: Urgency | None = None
+    risk_flags: list[RiskFlag] | None = None
+    required_resources: TriageResourceCounts | None = None
+    priority_override_level: PriorityLevel | None = None
+    priority_override_reason: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def validate_override_reason(self) -> TriageUpdate:
+        if self.priority_override_level is not None:
+            if self.priority_override_reason is None or not self.priority_override_reason.strip():
+                raise ValueError("priority_override_reason is required when overriding priority.")
+        return self

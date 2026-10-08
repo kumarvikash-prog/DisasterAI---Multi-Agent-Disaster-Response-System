@@ -21,6 +21,7 @@ from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
@@ -32,6 +33,10 @@ from app.modules.incidents.repository import (
     claim_incident_for_analysis,
     create_incident,
     finalize_incident_analysis,
+)
+from app.modules.recommendations.repository import (
+    create_recommendation,
+    supersede_active_recommendation,
 )
 from app.modules.users.models import User
 from app.modules.workflow.sweep import sweep_stuck_incidents
@@ -172,6 +177,41 @@ def _create_submitted_incident(db: Session, *, attempts: int = 0) -> Incident:
     db.commit()
     db.refresh(incident)
     return incident
+
+
+def test_recommendation_active_partial_unique_index(db_session: Session) -> None:
+    """PostgreSQL must permit history but reject two ACTIVE plans per incident."""
+    incident = _create_submitted_incident(db_session)
+    create_recommendation(
+        db_session,
+        incident_id=incident.id,
+        plan={},
+        requested={},
+        rationale="Initial recommendation.",
+        source="AI",
+    )
+    db_session.commit()
+    with pytest.raises(IntegrityError):
+        create_recommendation(
+            db_session,
+            incident_id=incident.id,
+            plan={},
+            requested={},
+            rationale="Duplicate active recommendation.",
+            source="AI",
+        )
+        db_session.commit()
+    db_session.rollback()
+    assert supersede_active_recommendation(db_session, incident.id)
+    create_recommendation(
+        db_session,
+        incident_id=incident.id,
+        plan={},
+        requested={},
+        rationale="Replacement recommendation.",
+        source="MANUAL_EDIT",
+    )
+    db_session.commit()
 
 
 # ── PART 3: Real PostgreSQL Concurrency Tests ────────────────────────────────

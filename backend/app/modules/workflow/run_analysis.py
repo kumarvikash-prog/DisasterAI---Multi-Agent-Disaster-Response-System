@@ -271,13 +271,17 @@ def run_analysis(incident_id: uuid.UUID, *, session_factory: SessionFactory = Se
         triage: dict[str, object] | None = None
         if succeeded:
             candidate = graph_result.get("triage")
-            triage = candidate if isinstance(candidate, dict) else _fallback_triage(
-                output=cast(dict[str, Any], output),
-                incident_latitude=incident.latitude,
-                incident_longitude=incident.longitude,
-                people_count=people_count,
-                unit_snapshot=unit_snapshot,
-                hospital_snapshot=hospital_snapshot,
+            triage = (
+                candidate
+                if isinstance(candidate, dict)
+                else _fallback_triage(
+                    output=cast(dict[str, Any], output),
+                    incident_latitude=incident.latitude,
+                    incident_longitude=incident.longitude,
+                    people_count=people_count,
+                    unit_snapshot=unit_snapshot,
+                    hospital_snapshot=hospital_snapshot,
+                )
             )
             required_keys = {
                 "priority_score",

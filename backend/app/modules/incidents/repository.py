@@ -115,11 +115,7 @@ def list_incidents_for_authority(
 
 def get_incident_for_authority(db: Session, incident_id: uuid.UUID) -> Incident | None:
     """Return a single authority-visible incident and its reports."""
-    stmt = (
-        select(Incident)
-        .options(joinedload(Incident.reports))
-        .where(Incident.id == incident_id)
-    )
+    stmt = select(Incident).options(joinedload(Incident.reports)).where(Incident.id == incident_id)
     return db.execute(stmt).unique().scalars().first()
 
 

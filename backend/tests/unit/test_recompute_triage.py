@@ -121,7 +121,9 @@ def test_recompute_supersedes_previous_active_recommendation(db_session: Session
         update=_update(2, people_count=100),
     )
     history = (
-        db_session.execute(select(Recommendation).order_by(Recommendation.created_at)).scalars().all()
+        db_session.execute(select(Recommendation).order_by(Recommendation.created_at))
+        .scalars()
+        .all()
     )
     assert len(history) == 2
     assert first.id != second.id

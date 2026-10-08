@@ -394,9 +394,7 @@ def test_refresh_revoked_token_returns_401(auth_client: TestClient, fake_db: _Fa
         expires_at=datetime.now(UTC) + timedelta(days=7),
         revoked_at=datetime.now(UTC),  # already revoked
     )
-    r = auth_client.post(
-        _REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt}
-    )
+    r = auth_client.post(_REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt})
     assert r.status_code == 401
 
 
@@ -412,9 +410,7 @@ def test_refresh_expired_token_returns_401(auth_client: TestClient, fake_db: _Fa
         token_hash=hash_token(raw_rt),
         expires_at=datetime.now(UTC) - timedelta(days=1),  # expired
     )
-    r = auth_client.post(
-        _REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt}
-    )
+    r = auth_client.post(_REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt})
     assert r.status_code == 401
 
 
@@ -433,9 +429,7 @@ def test_refresh_inactive_user_returns_401(auth_client: TestClient, fake_db: _Fa
         token_hash=hash_token(raw_rt),
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )
-    r = auth_client.post(
-        _REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt}
-    )
+    r = auth_client.post(_REFRESH_URL, headers=_CSRF, cookies={"refresh_token": raw_rt})
     assert r.status_code == 401
 
 
@@ -454,9 +448,7 @@ def test_logout_happy_path(auth_client: TestClient, fake_db: _FakeDB) -> None:
         token_hash=hash_token(raw_rt),
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )
-    r = auth_client.post(
-        _LOGOUT_URL, headers=_CSRF, cookies={"refresh_token": raw_rt}
-    )
+    r = auth_client.post(_LOGOUT_URL, headers=_CSRF, cookies={"refresh_token": raw_rt})
     assert r.status_code == 204
 
 

@@ -61,9 +61,9 @@ def sanitize_report_text(text: str) -> SanitizedReport:
 
 
 def _prompt_for(report: SanitizedReport, analysis_input: AnalysisInput) -> str:
-    template = (
-        Path(__file__).resolve().parents[1] / "prompts" / f"{PROMPT_VERSION}.md"
-    ).read_text(encoding="utf-8")
+    template = (Path(__file__).resolve().parents[1] / "prompts" / f"{PROMPT_VERSION}.md").read_text(
+        encoding="utf-8"
+    )
     people_count = (
         "unknown" if analysis_input.people_count is None else str(analysis_input.people_count)
     )

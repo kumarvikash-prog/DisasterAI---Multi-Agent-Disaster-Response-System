@@ -41,13 +41,27 @@ def get_recommendation_by_id(db: Session, recommendation_id: uuid.UUID) -> Recom
     return db.get(Recommendation, recommendation_id)
 
 
-def get_active_recommendation(
-    db: Session, incident_id: uuid.UUID
-) -> Recommendation | None:
+def get_active_recommendation(db: Session, incident_id: uuid.UUID) -> Recommendation | None:
     """Retrieve the current advisory recommendation for an incident."""
     stmt = select(Recommendation).where(
         Recommendation.incident_id == incident_id,
         Recommendation.status == RecommendationStatus.ACTIVE.value,
+    )
+    return db.execute(stmt).scalars().first()
+
+
+def get_active_recommendation_for_update(
+    db: Session, incident_id: uuid.UUID, recommendation_id: uuid.UUID
+) -> Recommendation | None:
+    """Lock one current recommendation selected by an approving authority."""
+    stmt = (
+        select(Recommendation)
+        .where(
+            Recommendation.id == recommendation_id,
+            Recommendation.incident_id == incident_id,
+            Recommendation.status == RecommendationStatus.ACTIVE.value,
+        )
+        .with_for_update()
     )
     return db.execute(stmt).scalars().first()
 

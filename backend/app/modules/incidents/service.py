@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.ai.models import AIAnalysis
+from app.modules.audit.repository import list_audit_logs_for_incident
 from app.modules.incidents.models import Incident, Report
 from app.modules.incidents.repository import (
     get_incident_for_authority,
@@ -23,6 +24,7 @@ from app.modules.incidents.repository import (
 from app.modules.incidents.schemas import (
     AuthorityIncidentResponse,
     AuthorityRecommendationResponse,
+    AuthorityTimelineEntry,
     ReportResponse,
 )
 from app.modules.recommendations.repository import get_active_recommendation
@@ -73,6 +75,7 @@ def build_report_response(report: Report) -> ReportResponse:
         incident_code=incident_code,
         status=raw_status,
         citizen_status=citizen_status,
+        reject_reason=incident.reject_reason if incident else None,
         description=report.description,
         people_count=report.people_count,
         latitude=report.latitude,
@@ -120,6 +123,7 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         longitude=incident.longitude,
         needs_manual_review=incident.needs_manual_review,
         analysis_attempts=incident.analysis_attempts,
+        reject_reason=incident.reject_reason,
         created_at=incident.created_at,
         priority_score=incident.priority_score,
         priority_level=incident.priority_level,
@@ -168,6 +172,15 @@ def _with_authority_detail(db: Session, incident: Incident) -> AuthorityIncident
     response = build_authority_incident_response(incident)
     response.recommendation = _recommendation_response(db, incident.id)
     response.analysis_status = _latest_analysis_status(db, incident.id)
+    response.timeline = [
+        AuthorityTimelineEntry(
+            action=entry.action,
+            actor_type=entry.actor_type,
+            occurred_at=entry.occurred_at,
+            details=entry.details,
+        )
+        for entry in list_audit_logs_for_incident(db, incident.id)
+    ]
     return response
 
 

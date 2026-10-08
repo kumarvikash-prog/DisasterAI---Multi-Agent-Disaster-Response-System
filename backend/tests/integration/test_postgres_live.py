@@ -26,7 +26,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.core.db import Base
+from app.core.errors import ConflictError
 from app.main import create_app
+from app.modules.assignments.models import Assignment
 from app.modules.audit.models import AuditLog
 from app.modules.incidents.models import Incident
 from app.modules.incidents.repository import (
@@ -34,13 +36,25 @@ from app.modules.incidents.repository import (
     create_incident,
     finalize_incident_analysis,
 )
+from app.modules.incidents.schemas import ApproveIncidentRequest, TriageUpdate
 from app.modules.recommendations.repository import (
     create_recommendation,
     supersede_active_recommendation,
 )
+from app.modules.resources.repository import create_resource
 from app.modules.users.models import User
+from app.modules.workflow.approve import approve_and_dispatch
+from app.modules.workflow.recompute_plan import recompute_triage_plan
+from app.modules.workflow.resolve import resolve_incident
 from app.modules.workflow.sweep import sweep_stuck_incidents
-from app.shared.enums import AuditAction, IncidentStatus, Role
+from app.shared.enums import (
+    AssignmentStatus,
+    AuditAction,
+    IncidentStatus,
+    ResourceStatus,
+    ResourceType,
+    Role,
+)
 from app.shared.time import utcnow
 
 # Mark entire module as live_db
@@ -165,6 +179,41 @@ def _create_test_user(db: Session) -> User:
     return user
 
 
+def _create_authority(db: Session) -> User:
+    authority = User(
+        name="Dispatch Authority",
+        email=f"authority_{uuid.uuid4().hex[:6]}@example.com",
+        password_hash="mockhash",
+        role=Role.AUTHORITY.value,
+    )
+    db.add(authority)
+    db.commit()
+    db.refresh(authority)
+    return authority
+
+
+def _create_pending_dispatch(
+    db: Session, *, authority: User, resource_id: uuid.UUID, code: str
+) -> tuple[Incident, uuid.UUID]:
+    incident = create_incident(
+        db,
+        code=code,
+        latitude=23.25,
+        longitude=77.41,
+        status=IncidentStatus.PENDING_REVIEW.value,
+    )
+    recommendation = create_recommendation(
+        db,
+        incident_id=incident.id,
+        plan={"selected_units": [{"id": str(resource_id)}], "hospital": None},
+        requested={"ambulance": 1},
+        rationale="Live concurrency dispatch plan.",
+        source="AI",
+    )
+    db.commit()
+    return incident, recommendation.id
+
+
 def _create_submitted_incident(db: Session, *, attempts: int = 0) -> Incident:
     """Helper to seed an incident in SUBMITTED state."""
     incident = create_incident(
@@ -212,6 +261,277 @@ def test_recommendation_active_partial_unique_index(db_session: Session) -> None
         source="MANUAL_EDIT",
     )
     db_session.commit()
+
+
+def test_assignment_active_partial_unique_index(db_session: Session) -> None:
+    """PostgreSQL must reject double-booking one resource with two ACTIVE assignments."""
+    authority = _create_authority(db_session)
+    resource = create_resource(
+        db_session,
+        type=ResourceType.AMBULANCE.value,
+        call_sign="AMB-LIVE-UNIQUE",
+        home_base_name="Central",
+        home_latitude=23.25,
+        home_longitude=77.41,
+    )
+    first = create_incident(db_session, code="INC-LIVE-ASG-1", latitude=23.25, longitude=77.41)
+    second = create_incident(db_session, code="INC-LIVE-ASG-2", latitude=23.25, longitude=77.41)
+    db_session.add(
+        Assignment(incident_id=first.id, resource_id=resource.id, assigned_by=authority.id)
+    )
+    db_session.commit()
+    db_session.add(
+        Assignment(incident_id=second.id, resource_id=resource.id, assigned_by=authority.id)
+    )
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+
+def test_concurrent_approvals_of_shared_resource_have_one_winner(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Real row locks plus partial unique index prevent dispatch double-booking."""
+    setup = session_factory()
+    try:
+        authority = _create_authority(setup)
+        resource = create_resource(
+            setup,
+            type=ResourceType.AMBULANCE.value,
+            call_sign="AMB-LIVE-RACE",
+            home_base_name="Central",
+            home_latitude=23.25,
+            home_longitude=77.41,
+        )
+        first, first_recommendation_id = _create_pending_dispatch(
+            setup, authority=authority, resource_id=resource.id, code="INC-LIVE-RACE-1"
+        )
+        second, second_recommendation_id = _create_pending_dispatch(
+            setup, authority=authority, resource_id=resource.id, code="INC-LIVE-RACE-2"
+        )
+        attempts = [
+            (first.id, first_recommendation_id),
+            (second.id, second_recommendation_id),
+        ]
+    finally:
+        setup.close()
+
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+
+    def _approve(incident_id: uuid.UUID, recommendation_id: uuid.UUID) -> None:
+        session = session_factory()
+        try:
+            barrier.wait(timeout=10)
+            approve_and_dispatch(
+                session,
+                incident_id=incident_id,
+                actor_id=authority.id,
+                payload=ApproveIncidentRequest(
+                    expected_version=1, recommendation_id=recommendation_id
+                ),
+            )
+            results.append("success")
+        except ConflictError as exc:
+            results.append(exc.code)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(_approve, incident_id, recommendation_id)
+            for incident_id, recommendation_id in attempts
+        ]
+        for future in futures:
+            future.result()
+
+    assert results.count("success") == 1
+    assert results.count("UNITS_UNAVAILABLE") == 1
+    verify = session_factory()
+    try:
+        active = (
+            verify.execute(
+                select(Assignment).where(Assignment.status == AssignmentStatus.ACTIVE.value)
+            )
+            .scalars()
+            .all()
+        )
+        assert len(active) == 1
+        assert verify.get(type(resource), resource.id).status == ResourceStatus.ASSIGNED.value  # type: ignore[union-attr]
+    finally:
+        verify.close()
+
+
+def test_concurrent_approvals_of_same_incident_have_one_winner(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Concurrent duplicate approval creates one dispatch only."""
+    setup = session_factory()
+    try:
+        authority = _create_authority(setup)
+        resource = create_resource(
+            setup,
+            type=ResourceType.AMBULANCE.value,
+            call_sign="AMB-LIVE-SAME",
+            home_base_name="Central",
+            home_latitude=23.25,
+            home_longitude=77.41,
+        )
+        incident, recommendation_id = _create_pending_dispatch(
+            setup, authority=authority, resource_id=resource.id, code="INC-LIVE-SAME"
+        )
+        incident_id = incident.id
+    finally:
+        setup.close()
+
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+
+    def _approve() -> None:
+        session = session_factory()
+        try:
+            barrier.wait(timeout=10)
+            approve_and_dispatch(
+                session,
+                incident_id=incident_id,
+                actor_id=authority.id,
+                payload=ApproveIncidentRequest(
+                    expected_version=1, recommendation_id=recommendation_id
+                ),
+            )
+            results.append("success")
+        except ConflictError as exc:
+            results.append(exc.code)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.submit(_approve), executor.submit(_approve)
+        first.result()
+        second.result()
+    assert results.count("success") == 1
+    assert results.count("INVALID_STATE_TRANSITION") == 1
+
+
+def test_concurrent_resolve_releases_resources_once(session_factory: sessionmaker[Session]) -> None:
+    """Two resolve commands release the assignment only once."""
+    setup = session_factory()
+    try:
+        authority = _create_authority(setup)
+        resource = create_resource(
+            setup,
+            type=ResourceType.AMBULANCE.value,
+            call_sign="AMB-LIVE-RESOLVE",
+            home_base_name="Central",
+            home_latitude=23.25,
+            home_longitude=77.41,
+        )
+        incident, recommendation_id = _create_pending_dispatch(
+            setup, authority=authority, resource_id=resource.id, code="INC-LIVE-RES"
+        )
+        approve_and_dispatch(
+            setup,
+            incident_id=incident.id,
+            actor_id=authority.id,
+            payload=ApproveIncidentRequest(expected_version=1, recommendation_id=recommendation_id),
+        )
+        incident_id = incident.id
+    finally:
+        setup.close()
+
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+
+    def _resolve() -> None:
+        session = session_factory()
+        try:
+            barrier.wait(timeout=10)
+            resolve_incident(session, incident_id=incident_id, actor_id=authority.id, note=None)
+            results.append("success")
+        except ConflictError as exc:
+            results.append(exc.code)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.submit(_resolve), executor.submit(_resolve)
+        first.result()
+        second.result()
+    assert results.count("success") == 1
+    assert results.count("INVALID_STATE_TRANSITION") == 1
+    verify = session_factory()
+    try:
+        assignment = verify.execute(
+            select(Assignment).where(Assignment.incident_id == incident_id)
+        ).scalar_one()
+        assert assignment.status == AssignmentStatus.RELEASED.value
+        assert verify.get(type(resource), resource.id).status == ResourceStatus.AVAILABLE.value  # type: ignore[union-attr]
+    finally:
+        verify.close()
+
+
+def test_approve_vs_patch_race_has_one_state_change(session_factory: sessionmaker[Session]) -> None:
+    """The incident lock prevents a mixed recommendation/assignment state."""
+    setup = session_factory()
+    try:
+        authority = _create_authority(setup)
+        resource = create_resource(
+            setup,
+            type=ResourceType.AMBULANCE.value,
+            call_sign="AMB-LIVE-PATCH",
+            home_base_name="Central",
+            home_latitude=23.25,
+            home_longitude=77.41,
+        )
+        incident, recommendation_id = _create_pending_dispatch(
+            setup, authority=authority, resource_id=resource.id, code="INC-LIVE-PATCH"
+        )
+        incident_id = incident.id
+    finally:
+        setup.close()
+
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+
+    def _approve() -> None:
+        session = session_factory()
+        try:
+            barrier.wait(timeout=10)
+            approve_and_dispatch(
+                session,
+                incident_id=incident_id,
+                actor_id=authority.id,
+                payload=ApproveIncidentRequest(
+                    expected_version=1, recommendation_id=recommendation_id
+                ),
+            )
+            results.append("approve")
+        except ConflictError as exc:
+            results.append(exc.code)
+        finally:
+            session.close()
+
+    def _patch() -> None:
+        session = session_factory()
+        try:
+            barrier.wait(timeout=10)
+            recompute_triage_plan(
+                session,
+                incident_id=incident_id,
+                actor_id=authority.id,
+                update=TriageUpdate(expected_version=1, people_count=3),
+            )
+            results.append("patch")
+        except ConflictError as exc:
+            results.append(exc.code)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.submit(_approve), executor.submit(_patch)
+        first.result()
+        second.result()
+    assert len([result for result in results if result in {"approve", "patch"}]) == 1
 
 
 # ── PART 3: Real PostgreSQL Concurrency Tests ────────────────────────────────

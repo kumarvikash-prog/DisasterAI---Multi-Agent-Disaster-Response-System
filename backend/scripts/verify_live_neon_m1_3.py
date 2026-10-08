@@ -220,9 +220,7 @@ def run_live_neon_verification() -> None:
                 )
             raise AssertionError("Database should have rejected duplicate idempotency key!")
         except sa.exc.IntegrityError:
-            print(
-                "✓ [LIVE TEST 2] PASSED: Neon rejected duplicate (user_id, idempotency_key)."
-            )
+            print("✓ [LIVE TEST 2] PASSED: Neon rejected duplicate (user_id, idempotency_key).")
 
         # ── Test 3: Audit UPDATE Trigger Blocked ──────────────────────────────
         print("\n[LIVE TEST 3] Verifying PostgreSQL trigger blocks UPDATE on audit_logs...")

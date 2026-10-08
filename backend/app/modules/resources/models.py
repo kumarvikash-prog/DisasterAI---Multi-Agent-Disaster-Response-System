@@ -22,9 +22,7 @@ class Resource(Base):
 
     __tablename__ = "resources"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     type: Mapped[str] = mapped_column(String(20), nullable=False)
     call_sign: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
     home_base_name: Mapped[str] = mapped_column(String(100), nullable=False)

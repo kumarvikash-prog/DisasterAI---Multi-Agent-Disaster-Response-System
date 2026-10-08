@@ -29,15 +29,19 @@ def sweep_stuck_incidents(
     cutoff = utcnow() - timedelta(minutes=settings.SWEEP_STALE_MINUTES)
     db = session_factory()
     try:
-        stale = db.execute(
-            select(Incident).where(
-                Incident.created_at <= cutoff,
-                or_(
-                    Incident.status == IncidentStatus.SUBMITTED.value,
-                    Incident.status == IncidentStatus.ANALYZING.value,
-                ),
+        stale = (
+            db.execute(
+                select(Incident).where(
+                    Incident.created_at <= cutoff,
+                    or_(
+                        Incident.status == IncidentStatus.SUBMITTED.value,
+                        Incident.status == IncidentStatus.ANALYZING.value,
+                    ),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         requeued: list[uuid.UUID] = []
         for incident in stale:
             if incident.analysis_attempts >= settings.MAX_ANALYSIS_ATTEMPTS:

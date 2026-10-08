@@ -18,6 +18,8 @@ from app.core.security import encode_access_token
 from app.modules.incidents.models import Incident
 from app.modules.incidents.repository import create_incident, create_report
 from app.modules.recommendations.models import Recommendation
+from app.modules.recommendations.repository import create_recommendation
+from app.modules.resources.models import Resource
 from app.modules.resources.repository import create_resource
 from app.modules.users.models import User
 from app.shared.enums import IncidentStatus, ResourceType, Role
@@ -71,10 +73,10 @@ def _cookie(authority: User) -> dict[str, str]:
     return {"access_token": encode_access_token(str(authority.id), authority.role)}
 
 
-def _pending(db: Session, authority: User) -> Incident:
+def _pending(db: Session, authority: User, *, code: str = "INC-API-001") -> Incident:
     incident = create_incident(
         db,
-        code="INC-API-001",
+        code=code,
         latitude=23.2,
         longitude=77.4,
         status=IncidentStatus.PENDING_REVIEW.value,
@@ -191,3 +193,58 @@ def test_authority_list_filters_and_preserves_unknown_people(
     body = response.json()
     assert body[0]["id"] == str(incident.id)
     assert body[0]["people_count"] is None
+
+
+def test_authority_dispatch_reject_and_resolve_commands(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incident = _pending(db_session, authority)
+    resource = db_session.execute(select(Resource)).scalar_one()
+    recommendation = create_recommendation(
+        db_session,
+        incident_id=incident.id,
+        plan={"selected_units": [{"id": str(resource.id), "call_sign": resource.call_sign}]},
+        requested={"fire_truck": 1},
+        rationale="Dispatch the nearby truck.",
+        source="AI",
+    )
+    db_session.commit()
+    headers = {"X-Requested-With": "fetch"}
+
+    approved = api_client.post(
+        f"/api/v1/incidents/{incident.id}/approve",
+        json={"expected_version": 1, "recommendation_id": str(recommendation.id)},
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "DISPATCHED"
+    assert db_session.get(Resource, resource.id).status == "ASSIGNED"  # type: ignore[union-attr]
+
+    resolved = api_client.post(
+        f"/api/v1/incidents/{incident.id}/resolve",
+        json={"note": "Scene clear."},
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert resolved.status_code == 200
+    assert resolved.json()["status"] == "RESOLVED"
+    assert db_session.get(Resource, resource.id).status == "AVAILABLE"  # type: ignore[union-attr]
+
+    rejected = create_incident(
+        db_session,
+        code="INC-API-002",
+        latitude=23.2,
+        longitude=77.4,
+        status=IncidentStatus.PENDING_REVIEW.value,
+    )
+    db_session.commit()
+    rejection = api_client.post(
+        f"/api/v1/incidents/{rejected.id}/reject",
+        headers=headers,
+        cookies=_cookie(authority),
+    )
+    assert rejection.status_code == 200
+    assert rejection.json()["status"] == "REJECTED"
+    assert rejection.json()["reject_reason"] is None
+    assert rejection.json()["timeline"][-1]["action"] == "INCIDENT_REJECTED"

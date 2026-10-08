@@ -142,9 +142,7 @@ def logout(
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
 
-def _issue_tokens(
-    db: Session, user: user_models.User
-) -> tuple[str, str]:
+def _issue_tokens(db: Session, user: user_models.User) -> tuple[str, str]:
     """Create and persist a refresh token; encode an access token.
 
     Returns (raw_access_token, raw_refresh_token).

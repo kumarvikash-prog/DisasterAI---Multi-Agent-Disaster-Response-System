@@ -27,8 +27,7 @@ class StaleHospitalVersionError(AppError):
             code="STALE_VERSION",
             http_status=409,
             message=(
-                "Hospital has been modified by another authority. "
-                "Please refresh and try again."
+                "Hospital has been modified by another authority. " "Please refresh and try again."
             ),
             details={"hospital_id": str(hospital_id)},
         )

@@ -66,6 +66,7 @@ class ReportResponse(BaseModel):
     incident_code: str
     status: str
     citizen_status: str
+    reject_reason: str | None = None
     description: str
     people_count: int | None = None
     latitude: float
@@ -103,6 +104,8 @@ class AuthorityIncidentResponse(BaseModel):
     version: int = 1
     recommendation: AuthorityRecommendationResponse | None = None
     analysis_status: str | None = None
+    reject_reason: str | None = None
+    timeline: list[AuthorityTimelineEntry] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 
@@ -120,6 +123,15 @@ class AuthorityRecommendationResponse(BaseModel):
     rationale: str
     source: str
     created_at: datetime
+
+
+class AuthorityTimelineEntry(BaseModel):
+    """Safe append-only audit data presented to an authority in time order."""
+
+    action: str
+    actor_type: str
+    occurred_at: datetime
+    details: dict[str, Any]
 
 
 class TriageResourceCounts(BaseModel):
@@ -153,3 +165,28 @@ class TriageUpdate(BaseModel):
             if self.priority_override_reason is None or not self.priority_override_reason.strip():
                 raise ValueError("priority_override_reason is required when overriding priority.")
         return self
+
+
+class ApproveIncidentRequest(BaseModel):
+    """Authority confirmation of a specific active recommendation version."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_version: int = Field(ge=1)
+    recommendation_id: uuid.UUID
+
+
+class RejectIncidentRequest(BaseModel):
+    """Optional plain-text authority reason for rejecting a report."""
+
+    model_config = {"extra": "forbid"}
+
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class ResolveIncidentRequest(BaseModel):
+    """Optional plain-text authority note when resolving a dispatched incident."""
+
+    model_config = {"extra": "forbid"}
+
+    note: str | None = Field(default=None, max_length=500)

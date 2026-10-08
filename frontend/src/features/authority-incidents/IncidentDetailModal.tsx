@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthorityIncident, TriageUpdatePayload } from "./types";
 import {
   formatExactDateTime,
@@ -7,6 +7,31 @@ import {
   getHazardInfo,
 } from "./utils";
 import styles from "./incident-queue.module.css";
+
+const RESOURCE_TYPES = ["ambulance", "fire_truck", "rescue_team", "medical_team"] as const;
+
+type ResourceType = (typeof RESOURCE_TYPES)[number];
+type ResourceCounts = Record<ResourceType, number>;
+
+function getSavedResourceCounts(incident: AuthorityIncident | null): ResourceCounts {
+  const incidentCounts = incident?.required_resources ?? {};
+  const recommendationCounts = incident?.recommendation?.requested ?? {};
+
+  return {
+    ambulance: incidentCounts.ambulance ?? recommendationCounts.ambulance ?? 0,
+    fire_truck: incidentCounts.fire_truck ?? recommendationCounts.fire_truck ?? 0,
+    rescue_team: incidentCounts.rescue_team ?? recommendationCounts.rescue_team ?? 0,
+    medical_team: incidentCounts.medical_team ?? recommendationCounts.medical_team ?? 0,
+  };
+}
+
+function hasSavedResourceCounts(incident: AuthorityIncident): boolean {
+  const incidentCounts = incident.required_resources;
+  const recommendationCounts = incident.recommendation?.requested ?? {};
+  return RESOURCE_TYPES.some(
+    (resource) => incidentCounts[resource] !== undefined || recommendationCounts[resource] !== undefined,
+  );
+}
 
 interface IncidentDetailModalProps {
   incident: AuthorityIncident | null;
@@ -37,13 +62,26 @@ export function IncidentDetailModal({
   const [urgency, setUrgency] = useState(incident?.urgency || "");
   const [overrideLevel, setOverrideLevel] = useState(incident?.priority_override_level || "");
   const [overrideReason, setOverrideReason] = useState(incident?.priority_override_reason || "");
-  const [resourceCounts, setResourceCounts] = useState<Record<string, number>>({
-    ambulance: incident?.required_resources.ambulance ?? 0,
-    fire_truck: incident?.required_resources.fire_truck ?? 0,
-    rescue_team: incident?.required_resources.rescue_team ?? 0,
-    medical_team: incident?.required_resources.medical_team ?? 0,
-  });
+  const [resourceCounts, setResourceCounts] = useState<ResourceCounts>(() => getSavedResourceCounts(incident));
   const [resourceCountsTouched, setResourceCountsTouched] = useState(false);
+
+  // A successful save returns a new version. Rehydrate the form from that saved
+  // server state (and also when a different incident is opened) rather than
+  // carrying values from a previous detail view.
+  useEffect(() => {
+    setPeopleCount(
+      incident?.people_count === null || incident?.people_count === undefined
+        ? ""
+        : String(incident.people_count),
+    );
+    setHazards(incident?.hazard_types.join(", ") || "");
+    setRiskFlags(incident?.risk_flags.join(", ") || "");
+    setUrgency(incident?.urgency || "");
+    setOverrideLevel(incident?.priority_override_level || "");
+    setOverrideReason(incident?.priority_override_reason || "");
+    setResourceCounts(getSavedResourceCounts(incident));
+    setResourceCountsTouched(false);
+  }, [incident]);
 
   if (!incident) return null;
 
@@ -260,7 +298,7 @@ export function IncidentDetailModal({
                       <span className={styles.fieldHint}>(target dispatch count 0-10)</span>
                     </div>
                     <div className={styles.resourceEditGrid}>
-                      {Object.entries(resourceCounts).map(([resource, count]) => (
+                      {RESOURCE_TYPES.map((resource) => (
                         <div key={resource} className={styles.resourceCard}>
                           <label htmlFor={`resource-${resource}`} className={styles.resourceCardHeader}>
                             {formatResourceName(resource)}
@@ -272,7 +310,7 @@ export function IncidentDetailModal({
                             type="number"
                             min="0"
                             max="10"
-                            value={count}
+                            value={resourceCounts[resource]}
                             onChange={(event) => {
                               setResourceCountsTouched(true);
                               setResourceCounts((previous) => ({
@@ -402,7 +440,7 @@ export function IncidentDetailModal({
                 hazard_types: hazards.split(",").map((value) => value.trim()).filter(Boolean),
                 urgency: urgency || null,
                 risk_flags: riskFlags.split(",").map((value) => value.trim()).filter(Boolean),
-                ...(resourceCountsTouched || !incident.needs_manual_review
+                ...(resourceCountsTouched || hasSavedResourceCounts(incident)
                   ? { required_resources: resourceCounts }
                   : {}),
                 priority_override_level: overrideLevel || null,

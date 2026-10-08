@@ -156,4 +156,73 @@ describe("IncidentQueue Component", () => {
     expect(screen.getAllByText(/Recommended Units/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Fire Truck/i)).toBeInTheDocument();
   });
+
+  it("hydrates the form from saved values and preserves them when one field changes", async () => {
+    const onSaveTriage = vi.fn().mockResolvedValue(undefined);
+    const incident: AuthorityIncident = {
+      ...mockIncidents[2],
+      people_count: 8,
+      hazard_types: ["FIRE"],
+      urgency: "HIGH",
+      risk_flags: ["TRAPPED_PEOPLE"],
+      required_resources: {},
+      priority_override_level: "CRITICAL",
+      priority_override_reason: "People remain trapped.",
+      recommendation: {
+        id: "rec-1",
+        status: "ACTIVE",
+        requested: {
+          ambulance: 2,
+          fire_truck: 3,
+          rescue_team: 1,
+          medical_team: 1,
+        },
+        selected_units: [],
+        shortfalls: {},
+        warnings: [],
+        hospital: null,
+        rationale: "Saved AI plan.",
+        source: "AI",
+        created_at: new Date().toISOString(),
+      },
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={onSaveTriage}
+        isSaving={false}
+        validationError=""
+      />
+    );
+
+    expect(screen.getByLabelText("People affected")).toHaveValue(8);
+    expect(screen.getByLabelText("Hazards")).toHaveValue("FIRE");
+    expect(screen.getByLabelText("Ambulance")).toHaveValue(2);
+    expect(screen.getByLabelText("Fire Truck")).toHaveValue(3);
+    expect(screen.getByLabelText("Priority override")).toHaveValue("CRITICAL");
+
+    fireEvent.change(screen.getByLabelText("People affected"), { target: { value: "9" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save triage changes/i }));
+
+    await waitFor(() => {
+      expect(onSaveTriage).toHaveBeenCalledWith(incident, {
+        people_count: 9,
+        hazard_types: ["FIRE"],
+        urgency: "HIGH",
+        risk_flags: ["TRAPPED_PEOPLE"],
+        required_resources: {
+          ambulance: 2,
+          fire_truck: 3,
+          rescue_team: 1,
+          medical_team: 1,
+        },
+        priority_override_level: "CRITICAL",
+        priority_override_reason: "People remain trapped.",
+      });
+    });
+  });
 });

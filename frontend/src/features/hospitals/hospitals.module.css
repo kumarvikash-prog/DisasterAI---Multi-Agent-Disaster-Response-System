@@ -5,6 +5,7 @@
   flex-direction: column;
   gap: 1.5rem;
   width: 100%;
+  min-width: 0;
 }
 
 .headerRow {
@@ -17,22 +18,22 @@
 .pageTitle {
   font-size: 1.625rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: #172b45;
   margin: 0 0 0.35rem;
 }
 
 .pageSubtitle {
   font-size: 0.875rem;
-  color: #94a3b8;
+  color: #52647a;
   margin: 0;
 }
 
 .tableContainer {
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #dfe6ef;
   border-radius: 0.875rem;
   overflow: hidden;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .tableToolbar {
@@ -40,19 +41,19 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(30, 41, 59, 0.4);
+  border-bottom: 1px solid #dfe6ef;
+  background: #f8fafc;
 }
 
 .tableTitle {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #e2e8f0;
+  color: #172b45;
 }
 
 .tableCount {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #52647a;
 }
 
 .tableWrapper {
@@ -69,19 +70,19 @@
 
 .table th {
   padding: 0.875rem 1.25rem;
-  background: rgba(15, 23, 42, 0.7);
-  color: #94a3b8;
+  background: #f8fafc;
+  color: #52647a;
   font-weight: 600;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid #dfe6ef;
 }
 
 .table td {
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
+  border-bottom: 1px solid #f1f5f9;
+  color: #172b45;
   vertical-align: middle;
 }
 
@@ -90,12 +91,12 @@
 }
 
 .table tr:hover td {
-  background: rgba(255, 255, 255, 0.02);
+  background: #f8fafc;
 }
 
 .hospitalName {
   font-weight: 600;
-  color: #f1f5f9;
+  color: #172b45;
   font-size: 0.9375rem;
 }
 
@@ -120,17 +121,17 @@
 
 .availHighlight {
   font-weight: 700;
-  color: #34d399;
+  color: #16a34a;
 }
 
 .availLow {
   font-weight: 700;
-  color: #f59e0b;
+  color: #d97706;
 }
 
 .availCritical {
   font-weight: 700;
-  color: #f87171;
+  color: #dc2626;
 }
 
 .totalSubtext {
@@ -139,16 +140,16 @@
 }
 
 .updatedTime {
-  color: #94a3b8;
+  color: #52647a;
   font-size: 0.8125rem;
   white-space: nowrap;
 }
 
 .actionBtn {
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   border-radius: 0.5rem;
-  color: #93c5fd;
+  color: #245bd7;
   cursor: pointer;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -158,16 +159,16 @@
 }
 
 .actionBtn:hover {
-  background: rgba(59, 130, 246, 0.25);
-  border-color: rgba(59, 130, 246, 0.6);
-  color: #bfdbfe;
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1d4ed8;
 }
 
 /* Modal styles */
 .modalBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
@@ -178,12 +179,12 @@
 }
 
 .modalContent {
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #ffffff;
+  border: 1px solid #dfe6ef;
   border-radius: 1rem;
   max-width: 520px;
   width: 100%;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -206,26 +207,27 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f8fafc;
+  border-bottom: 1px solid #dfe6ef;
 }
 
 .modalTitle {
   font-size: 1.125rem;
   font-weight: 700;
-  color: #f1f5f9;
+  color: #172b45;
   margin: 0 0 0.25rem;
 }
 
 .modalSubtitle {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #52647a;
   margin: 0;
 }
 
 .closeBtn {
   background: none;
   border: none;
-  color: #64748b;
+  color: #52647a;
   cursor: pointer;
   font-size: 1.25rem;
   line-height: 1;
@@ -234,7 +236,7 @@
 }
 
 .closeBtn:hover {
-  color: #cbd5e1;
+  color: #172b45;
 }
 
 .modalBody {
@@ -242,11 +244,12 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  background: #ffffff;
 }
 
 .conflictBanner {
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: #fef3c7;
+  border: 1px solid #fde68a;
   border-radius: 0.625rem;
   padding: 0.875rem 1rem;
   display: flex;
@@ -268,12 +271,12 @@
 .conflictTitle {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #fde68a;
+  color: #92400e;
 }
 
 .conflictMessage {
   font-size: 0.8125rem;
-  color: #fef3c7;
+  color: #b45309;
   line-height: 1.4;
 }
 
@@ -292,28 +295,28 @@
 .formLabel {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #cbd5e1;
+  color: #172b45;
 }
 
 .formInput {
-  background: #0f172a;
-  border: 1.5px solid #334155;
+  background: #ffffff;
+  border: 1px solid #dfe6ef;
   border-radius: 0.5rem;
-  color: #f8fafc;
+  color: #172b45;
   font-size: 0.9375rem;
   padding: 0.6rem 0.85rem;
   outline: none;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .formInput:hover:not(:disabled) {
-  border-color: #475569;
+  border-color: #cbd5e1;
 }
 
 .formInput:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  border-color: #245bd7;
+  box-shadow: 0 0 0 3px rgba(36, 91, 215, 0.15);
 }
 
 .inputError {
@@ -321,16 +324,16 @@
 }
 
 .fieldError {
-  color: #f87171;
+  color: #dc2626;
   font-size: 0.75rem;
   line-height: 1.3;
 }
 
 .generalError {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: #fee2e2;
+  border: 1px solid #fecaca;
   border-radius: 0.5rem;
-  color: #fca5a5;
+  color: #dc2626;
   font-size: 0.8125rem;
   padding: 0.625rem 0.85rem;
 }
@@ -340,15 +343,15 @@
   justify-content: flex-end;
   gap: 0.75rem;
   padding: 1.25rem 1.5rem;
-  background: rgba(15, 23, 42, 0.4);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f8fafc;
+  border-top: 1px solid #dfe6ef;
 }
 
 .cancelBtn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #ffffff;
+  border: 1px solid #dfe6ef;
   border-radius: 0.5rem;
-  color: #cbd5e1;
+  color: #172b45;
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 500;
@@ -357,12 +360,12 @@
 }
 
 .cancelBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: #f1f5f9;
 }
 
 .saveBtn {
-  background: #2563eb;
-  border: 1px solid #3b82f6;
+  background: #245bd7;
+  border: 1px solid #1d4ed8;
   border-radius: 0.5rem;
   color: #ffffff;
   cursor: pointer;
@@ -399,7 +402,7 @@
 .stateTitle {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #e2e8f0;
+  color: #172b45;
   margin-bottom: 0.35rem;
 }
 
@@ -412,9 +415,9 @@
 
 .retryBtn {
   margin-top: 1rem;
-  background: rgba(59, 130, 246, 0.15);
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  color: #93c5fd;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #245bd7;
   border-radius: 0.5rem;
   padding: 0.45rem 1rem;
   font-size: 0.8125rem;
@@ -423,5 +426,5 @@
 }
 
 .retryBtn:hover {
-  background: rgba(59, 130, 246, 0.3);
+  background: #dbeafe;
 }

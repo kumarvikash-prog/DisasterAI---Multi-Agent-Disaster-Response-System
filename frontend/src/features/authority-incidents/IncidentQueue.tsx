@@ -349,7 +349,8 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   }, [incidents, tab, searchQuery]);
 
   return (
-    <section className={styles.container}>
+    <section className={styles.container} id="incidents">
+      <span id="incident-queue" className="sr-only" />
       {/* Header Area */}
       <div className={styles.headerArea}>
         <div className={styles.titleArea}>
@@ -566,234 +567,244 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
         </div>
       </div>
 
-      {/* Table Card */}
-      <div className={styles.tableCard}>
-        <div className={styles.tableToolbar}>
-          <span className={styles.tableTitle}>Incident Queue</span>
-          <span className={styles.tableMeta}>
-            Showing {filteredIncidents.length} incidents on page {page + 1}
-          </span>
+      {/* Split-pane: queue table on left, inspector panel on right when selected */}
+      <div className={selectedIncident ? styles.queueAndInspector : undefined}>
+        <div className={selectedIncident ? styles.queuePane : undefined}>
+          {/* Table Card */}
+          <div className={styles.tableCard}>
+            <div className={styles.tableToolbar}>
+              <span className={styles.tableTitle}>Incident Queue</span>
+              <span className={styles.tableMeta}>
+                Showing {filteredIncidents.length} incidents on page {page + 1}
+              </span>
+            </div>
+
+            {incidents.length === 0 ? (
+              <div className={styles.emptyState}>
+                <div className={styles.emptyIcon}>🛡️</div>
+                <div className={styles.emptyTitle}>No incidents reported yet.</div>
+                <p className={styles.emptyText}>
+                  Incoming reports from citizens will appear here in real time.
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Incident</th>
+                      <th>Priority</th>
+                      <th>People</th>
+                      <th>Status</th>
+                      <th>Analysis</th>
+                      <th>Location</th>
+                      <th>Emergency Description</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredIncidents.map((incident) => {
+                      const isRetrying = retryingId === incident.id;
+                      const isNewlyAdded = newIncidentIds.has(incident.id);
+                      const isSelected = selectedIncident?.id === incident.id;
+
+                      return (
+                        <tr
+                          key={incident.id}
+                          className={`${styles.tableRow} ${isNewlyAdded ? styles.newRowHighlight : ""} ${isSelected ? styles.tableRowSelected : ""}`}
+                          onClick={() => setSelectedIncident(incident)}
+                        >
+                          {/* Incident Code & Time */}
+                          <td>
+                            <div className={styles.incidentCell}>
+                              <span className={styles.incidentCode}>{incident.code}</span>
+                              <span
+                                className={styles.timeText}
+                                title={formatExactDateTime(incident.created_at, true)}
+                              >
+                                {formatIncidentTimestamp(incident.created_at)}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Priority */}
+                          <td>
+                            <span className={styles.urgencyBadge}>
+                              {incident.effective_priority_level || "Pending"}
+                              {incident.priority_score !== null && incident.priority_score !== undefined
+                                ? ` · ${incident.priority_score}`
+                                : ""}
+                            </span>
+                          </td>
+
+                          <td>{incident.people_count === null ? "Unknown" : incident.people_count}</td>
+
+                          {/* Status */}
+                          <td>
+                            <span
+                              className={`${styles.statusBadge} ${
+                                styles[`status_${incident.status}`] || ""
+                              }`}
+                            >
+                              {incident.status === "ANALYZING" && (
+                                <span className={styles.pulseDot} />
+                              )}
+                              {incident.status}
+                            </span>
+                          </td>
+
+                          {/* Analysis Column */}
+                          <td>
+                            <div className={styles.analysisCell}>
+                              {incident.status === "ANALYZING" ? (
+                                <span className={styles.analyzingChip}>
+                                  <span className={styles.pulseDot} />
+                                  AI analysis in progress...
+                                </span>
+                              ) : incident.needs_manual_review ? (
+                                <div className={styles.manualReviewChip}>
+                                  <span>⚠️</span>
+                                  <span>Analysis failed — enter details manually</span>
+                                </div>
+                              ) : incident.hazard_types && incident.hazard_types.length > 0 ? (
+                                <>
+                                  <div className={styles.analysisRow}>
+                                    {incident.urgency && (
+                                      <span
+                                        className={`${styles.urgencyBadge} ${
+                                          styles[`urgency_${incident.urgency.toUpperCase()}`] || ""
+                                        }`}
+                                      >
+                                        {incident.urgency}
+                                      </span>
+                                    )}
+                                    {incident.people_count !== null && (
+                                      <span className={styles.peopleBadge}>
+                                        👥 {incident.people_count}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className={styles.chipsRow}>
+                                    {incident.hazard_types.map((h) => {
+                                      const info = getHazardInfo(h);
+                                      return (
+                                        <span key={h} className={styles.hazardChip}>
+                                          <span>{info.icon}</span>
+                                          <span>{info.label}</span>
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                </>
+                              ) : (
+                                <span style={{ color: "#64748b", fontSize: "0.8125rem" }}>
+                                  {incident.status === "SUBMITTED"
+                                    ? "Queued for analysis..."
+                                    : "— · —"}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Location */}
+                          <td>
+                            <div className={styles.locationCell}>
+                              <span>📍</span>
+                              <span>{incident.location_text || "—"}</span>
+                            </div>
+                          </td>
+
+                          {/* Emergency Description */}
+                          <td>
+                            <div
+                              className={styles.summaryCell}
+                              title={incident.description || incident.summary || ""}
+                            >
+                              {incident.description || incident.summary || "—"}
+                            </div>
+                          </td>
+
+                          {/* Action */}
+                          <td>
+                            <div className={styles.actionCell}>
+                              {incident.needs_manual_review && (
+                                <button
+                                  type="button"
+                                  className={styles.retryBtn}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleRetry(incident);
+                                  }}
+                                  disabled={isRetrying}
+                                  title="Re-run AI analysis pipeline"
+                                >
+                                  <span>🔄</span>
+                                  <span>{isRetrying ? "Retrying..." : "Retry AI analysis"}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className={styles.viewBtn}
+                                onClick={() => setSelectedIncident(incident)}
+                              >
+                                {isSelected ? "Selected ✓" : "Details"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Pagination Bar */}
+            <div className={styles.paginationBar}>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(page - 1)}
+                disabled={page === 0 || isLoading}
+              >
+                ← Previous
+              </button>
+              <span className={styles.paginationInfo}>
+                Page {page + 1}
+              </span>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(page + 1)}
+                disabled={incidents.length < PAGE_SIZE || isLoading}
+              >
+                Next →
+              </button>
+            </div>
+          </div>
         </div>
 
-        {incidents.length === 0 ? (
-          <div className={styles.emptyState}>
-            <div className={styles.emptyIcon}>🛡️</div>
-            <div className={styles.emptyTitle}>No incidents reported yet.</div>
-            <p className={styles.emptyText}>
-              Incoming reports from citizens will appear here in real time.
-            </p>
-          </div>
-        ) : (
-          <div className={styles.tableWrapper}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Incident</th>
-                  <th>Priority</th>
-                  <th>People</th>
-                  <th>Status</th>
-                  <th>Analysis</th>
-                  <th>Location</th>
-                  <th>Emergency Description</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredIncidents.map((incident) => {
-                  const isRetrying = retryingId === incident.id;
-                  const isNewlyAdded = newIncidentIds.has(incident.id);
-
-                  return (
-                    <tr
-                      key={incident.id}
-                      className={`${styles.tableRow} ${isNewlyAdded ? styles.newRowHighlight : ""}`}
-                      onClick={() => setSelectedIncident(incident)}
-                    >
-                      {/* Incident Code & Time */}
-                      <td>
-                        <div className={styles.incidentCell}>
-                          <span className={styles.incidentCode}>{incident.code}</span>
-                          <span
-                            className={styles.timeText}
-                            title={formatExactDateTime(incident.created_at, true)}
-                          >
-                            {formatIncidentTimestamp(incident.created_at)}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Priority */}
-                      <td>
-                        <span className={styles.urgencyBadge}>
-                          {incident.effective_priority_level || "Pending"}
-                          {incident.priority_score !== null && incident.priority_score !== undefined
-                            ? ` · ${incident.priority_score}`
-                            : ""}
-                        </span>
-                      </td>
-
-                      <td>{incident.people_count === null ? "Unknown" : incident.people_count}</td>
-
-                      {/* Status */}
-                      <td>
-                        <span
-                          className={`${styles.statusBadge} ${
-                            styles[`status_${incident.status}`] || ""
-                          }`}
-                        >
-                          {incident.status === "ANALYZING" && (
-                            <span className={styles.pulseDot} />
-                          )}
-                          {incident.status}
-                        </span>
-                      </td>
-
-                      {/* Analysis Column */}
-                      <td>
-                        <div className={styles.analysisCell}>
-                          {incident.status === "ANALYZING" ? (
-                            <span className={styles.analyzingChip}>
-                              <span className={styles.pulseDot} />
-                              AI analysis in progress...
-                            </span>
-                          ) : incident.needs_manual_review ? (
-                            <div className={styles.manualReviewChip}>
-                              <span>⚠️</span>
-                              <span>Analysis failed — enter details manually</span>
-                            </div>
-                          ) : incident.hazard_types && incident.hazard_types.length > 0 ? (
-                            <>
-                              <div className={styles.analysisRow}>
-                                {incident.urgency && (
-                                  <span
-                                    className={`${styles.urgencyBadge} ${
-                                      styles[`urgency_${incident.urgency.toUpperCase()}`] || ""
-                                    }`}
-                                  >
-                                    {incident.urgency}
-                                  </span>
-                                )}
-                                {incident.people_count !== null && (
-                                  <span className={styles.peopleBadge}>
-                                    👥 {incident.people_count}
-                                  </span>
-                                )}
-                              </div>
-                              <div className={styles.chipsRow}>
-                                {incident.hazard_types.map((h) => {
-                                  const info = getHazardInfo(h);
-                                  return (
-                                    <span key={h} className={styles.hazardChip}>
-                                      <span>{info.icon}</span>
-                                      <span>{info.label}</span>
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </>
-                          ) : (
-                            <span style={{ color: "#64748b", fontSize: "0.8125rem" }}>
-                              {incident.status === "SUBMITTED"
-                                ? "Queued for analysis..."
-                                : "— · —"}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Location */}
-                      <td>
-                        <div className={styles.locationCell}>
-                          <span>📍</span>
-                          <span>{incident.location_text || "—"}</span>
-                        </div>
-                      </td>
-
-                      {/* Emergency Description */}
-                      <td>
-                        <div
-                          className={styles.summaryCell}
-                          title={incident.description || incident.summary || ""}
-                        >
-                          {incident.description || incident.summary || "—"}
-                        </div>
-                      </td>
-
-                      {/* Action */}
-                      <td>
-                        <div className={styles.actionCell}>
-                          {incident.needs_manual_review && (
-                            <button
-                              type="button"
-                              className={styles.retryBtn}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleRetry(incident);
-                              }}
-                              disabled={isRetrying}
-                              title="Re-run AI analysis pipeline"
-                            >
-                              <span>🔄</span>
-                              <span>{isRetrying ? "Retrying..." : "Retry AI analysis"}</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className={styles.viewBtn}
-                            onClick={() => setSelectedIncident(incident)}
-                          >
-                            Details
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        {/* Right-side persistent inspector pane */}
+        {selectedIncident && (
+          <div className={styles.inspectorPane}>
+            <IncidentDetailModal
+              incident={selectedIncident}
+              onClose={() => setSelectedIncident(null)}
+              onRetry={handleRetry}
+              isRetrying={retryingId === selectedIncident?.id}
+              onSaveTriage={handleSaveTriage}
+              isSaving={savingId === selectedIncident?.id}
+              validationError={validationError}
+              onApprove={handleApprove}
+              onReject={handleReject}
+              onResolve={handleResolve}
+              isLifecycleSubmitting={lifecycleSubmitting}
+              lifecycleError={lifecycleError}
+              onRefresh={refreshSelectedIncident}
+            />
           </div>
         )}
-
-        {/* Pagination Bar */}
-        <div className={styles.paginationBar}>
-          <button
-            type="button"
-            className={styles.paginationBtn}
-            onClick={() => setPage(page - 1)}
-            disabled={page === 0 || isLoading}
-          >
-            ← Previous
-          </button>
-          <span className={styles.paginationInfo}>
-            Page {page + 1}
-          </span>
-          <button
-            type="button"
-            className={styles.paginationBtn}
-            onClick={() => setPage(page + 1)}
-            disabled={incidents.length < PAGE_SIZE || isLoading}
-          >
-            Next →
-          </button>
-        </div>
       </div>
-
-      {/* Incident Detail Modal */}
-      <IncidentDetailModal
-        incident={selectedIncident}
-        onClose={() => setSelectedIncident(null)}
-        onRetry={handleRetry}
-        isRetrying={retryingId === selectedIncident?.id}
-        onSaveTriage={handleSaveTriage}
-        isSaving={savingId === selectedIncident?.id}
-        validationError={validationError}
-        onApprove={handleApprove}
-        onReject={handleReject}
-        onResolve={handleResolve}
-        isLifecycleSubmitting={lifecycleSubmitting}
-        lifecycleError={lifecycleError}
-        onRefresh={refreshSelectedIncident}
-      />
     </section>
   );
 }

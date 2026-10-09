@@ -100,8 +100,7 @@ export function IncidentDetailModal({
   const [pendingAction, setPendingAction] = useState<LifecycleAction | null>(null);
   const [actionNote, setActionNote] = useState("");
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
-  const modalCardRef = useRef<HTMLDivElement>(null);
-  const triggerElementRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const timelineEvents = useMemo(() => {
     if (!incident?.timeline) return [];
@@ -111,47 +110,25 @@ export function IncidentDetailModal({
     });
   }, [incident?.timeline]);
 
-  // Capture trigger element on mount and restore focus on unmount
+  // Focus trap only within the confirmation sub-dialog (not the whole panel)
   useEffect(() => {
-    triggerElementRef.current = document.activeElement as HTMLElement | null;
-    const closeBtn = modalCardRef.current?.querySelector<HTMLElement>(`.${styles.closeBtn}`);
-    closeBtn?.focus();
-
-    return () => {
-      triggerElementRef.current?.focus?.();
-    };
-  }, []);
-
-  // Keyboard focus trap within modal / confirmation dialog
-  useEffect(() => {
+    if (!pendingAction) return;
     const handleTabTrap = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
-      const targetContainer = pendingAction
-        ? (modalCardRef.current?.querySelector(`.${styles.confirmationCard}`) as HTMLElement | null)
-        : modalCardRef.current;
+      const targetContainer = panelRef.current?.querySelector(`.${styles.confirmationCard}`) as HTMLElement | null;
       if (!targetContainer) return;
-
       const focusable = targetContainer.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       if (focusable.length === 0) return;
-
       const firstEl = focusable[0];
       const lastEl = focusable[focusable.length - 1];
-
       if (event.shiftKey) {
-        if (document.activeElement === firstEl) {
-          event.preventDefault();
-          lastEl.focus();
-        }
+        if (document.activeElement === firstEl) { event.preventDefault(); lastEl.focus(); }
       } else {
-        if (document.activeElement === lastEl) {
-          event.preventDefault();
-          firstEl.focus();
-        }
+        if (document.activeElement === lastEl) { event.preventDefault(); firstEl.focus(); }
       }
     };
-
     window.addEventListener("keydown", handleTabTrap);
     return () => window.removeEventListener("keydown", handleTabTrap);
   }, [pendingAction]);
@@ -178,16 +155,16 @@ export function IncidentDetailModal({
     if (pendingAction) confirmButtonRef.current?.focus();
   }, [pendingAction]);
 
+  // Escape only dismisses the confirmation sub-dialog (not the panel)
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isLifecycleSubmitting) {
-        if (pendingAction) setPendingAction(null);
-        else onClose();
+      if (event.key === "Escape" && !isLifecycleSubmitting && pendingAction) {
+        setPendingAction(null);
       }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [isLifecycleSubmitting, onClose, pendingAction]);
+  }, [isLifecycleSubmitting, pendingAction]);
 
   if (!incident) return null;
 
@@ -211,27 +188,26 @@ export function IncidentDetailModal({
   };
 
   return (
-    <div className={styles.modalBackdrop} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="incident-modal-title">
-      <div ref={modalCardRef} className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.modalHeader}>
-          <div className={styles.modalTitleBlock} id="incident-modal-title">
-            <span className={styles.incidentCode}>{incident.code}</span>
-            <span className={`${styles.statusBadge} ${styles[`status_${incident.status}`] || ""}`}>
-              {incident.status === "ANALYZING" && <span className={styles.pulseDot} />}
-              {incident.status}
-            </span>
-          </div>
-          <button
-            type="button"
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            ✕
-          </button>
+    <div ref={panelRef} className={styles.inspectorPanel} role="region" aria-labelledby="inspector-panel-title">
+      <div className={styles.modalHeader}>
+        <div className={styles.modalTitleBlock} id="inspector-panel-title">
+          <span className={styles.incidentCode}>{incident.code}</span>
+          <span className={`${styles.statusBadge} ${styles[`status_${incident.status}`] || ""}`}>
+            {incident.status === "ANALYZING" && <span className={styles.pulseDot} />}
+            {incident.status}
+          </span>
         </div>
+        <button
+          type="button"
+          className={styles.closeBtn}
+          onClick={onClose}
+          aria-label="Clear selection"
+        >
+          ✕
+        </button>
+      </div>
 
-        <div className={styles.modalBody}>
+      <div className={styles.modalBody}>
           <div className={styles.advisoryNotice}>
             <span className={styles.advisoryIcon}>🛡️</span>
             <div>
@@ -602,9 +578,9 @@ export function IncidentDetailModal({
               <span className={styles.emptyNote}>No units recommended yet.</span>
             )}
           </div>
-        </div>
+      </div>
 
-        <div className={styles.modalFooter}>
+      <div className={styles.modalFooter}>
           {incident.needs_manual_review && (
             <button
               type="button"
@@ -665,7 +641,7 @@ export function IncidentDetailModal({
             </button>
           )}
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>
-            Close
+            Clear selection
           </button>
         </div>
 
@@ -717,8 +693,7 @@ export function IncidentDetailModal({
               </div>
             </div>
           </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

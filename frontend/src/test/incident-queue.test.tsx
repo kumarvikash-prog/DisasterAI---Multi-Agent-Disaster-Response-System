@@ -152,7 +152,7 @@ describe("IncidentQueue Component", () => {
       />
     );
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("region")).toBeInTheDocument();
     expect(screen.getAllByText(/Recommended Units/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Fire Truck/i)).toBeInTheDocument();
   });

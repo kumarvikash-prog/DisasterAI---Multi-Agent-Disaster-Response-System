@@ -7,8 +7,7 @@
   flex-direction: column;
   gap: 1.5rem;
   width: 100%;
-  max-width: 800px;
-  margin: 0 auto;
+  min-width: 0;
   color-scheme: light;
 }
 
@@ -30,13 +29,13 @@
 .heading {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: #172b45;
   margin: 0;
 }
 
 .subheading {
   font-size: 0.875rem;
-  color: #94a3b8;
+  color: #52647a;
   margin: 0;
 }
 
@@ -46,19 +45,19 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  background-color: #dc2626;
+  background-color: #245bd7;
   color: #ffffff;
   font-weight: 600;
   font-size: 0.95rem;
   border-radius: 0.5rem;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.2), 0 2px 4px -2px rgba(220, 38, 38, 0.1);
+  box-shadow: 0 4px 6px -1px rgba(36, 91, 215, 0.2), 0 2px 4px -2px rgba(36, 91, 215, 0.1);
   transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
 .reportEmergencyBtn:hover {
-  background-color: #b91c1c;
+  background-color: #1d4fc0;
 }
 
 .reportEmergencyBtn:active {
@@ -150,9 +149,9 @@
 }
 
 .statusUnderReview {
-  background-color: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
+  background-color: #eaf1ff;
+  color: #245bd7;
+  border: 1px solid #bfdbfe;
 }
 
 .statusDispatched {
@@ -407,7 +406,7 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background-color: #dc2626;
+  background-color: #245bd7;
   color: #ffffff;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -418,7 +417,7 @@
 }
 
 .submitBtn:hover:not(:disabled) {
-  background-color: #b91c1c;
+  background-color: #1d4fc0;
 }
 
 .submitBtn:disabled {

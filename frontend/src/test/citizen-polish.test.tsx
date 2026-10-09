@@ -87,7 +87,7 @@ describe("Citizen Dashboard Polish", () => {
         data: mockBaseReport,
         isLoading: false,
         error: null,
-      } as any);
+      } as unknown as ReturnType<typeof citizenHooks.useReportDetail>);
 
       render(<ReportDetail reportId="rep-1" onBack={vi.fn()} />);
 
@@ -113,7 +113,7 @@ describe("Citizen Dashboard Polish", () => {
         },
         isLoading: false,
         error: null,
-      } as any);
+      } as unknown as ReturnType<typeof citizenHooks.useReportDetail>);
 
       render(<ReportDetail reportId="rep-1" onBack={vi.fn()} />);
 
@@ -137,7 +137,7 @@ describe("Citizen Dashboard Polish", () => {
         },
         isLoading: false,
         error: null,
-      } as any);
+      } as unknown as ReturnType<typeof citizenHooks.useReportDetail>);
 
       render(<ReportDetail reportId="rep-1" onBack={vi.fn()} />);
 

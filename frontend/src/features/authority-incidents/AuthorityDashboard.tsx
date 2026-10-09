@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
+import { ApiRequestError } from "../../shared/api/client";
 import { resourcesApi } from "../resources/api";
 import {
   RESOURCE_TYPE_LABELS,
   type ResourceSummaryResponse,
 } from "../resources/types";
-import { getIncidentStats } from "./api";
-import type { IncidentStats } from "./types";
+import { approveIncident, getAuthorityIncidents, getIncidentStats } from "./api";
+import type { AuthorityIncident, IncidentStats } from "./types";
+import { formatResourceName, getHazardInfo } from "./utils";
 import {
   AlertTriangleIcon,
   ActivityIcon,
@@ -14,20 +17,41 @@ import {
   SparklesIcon,
 } from "../../shared/components/icons";
 
+function getPriorityBadgeClasses(priority?: string | null): string {
+  switch (priority?.toUpperCase()) {
+    case "CRITICAL":
+      return "text-red-700 bg-red-50 border border-red-200";
+    case "HIGH":
+      return "text-amber-700 bg-amber-50 border border-amber-200";
+    case "MEDIUM":
+      return "text-yellow-700 bg-yellow-50 border border-yellow-200";
+    case "LOW":
+      return "text-emerald-700 bg-emerald-50 border border-emerald-200";
+    default:
+      return "text-slate-700 bg-slate-50 border border-slate-200";
+  }
+}
+
 export function AuthorityDashboard() {
+  const inRouter = useInRouterContext();
   const [stats, setStats] = useState<IncidentStats | null>(null);
   const [resourceSummary, setResourceSummary] = useState<ResourceSummaryResponse | null>(null);
+  const [pendingIncidents, setPendingIncidents] = useState<AuthorityIncident[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
 
   const fetchData = useCallback(async () => {
     try {
-      const [statsData, resSummary] = await Promise.all([
+      const [statsData, resSummary, pendingData] = await Promise.all([
         getIncidentStats(),
         resourcesApi.summary(),
+        getAuthorityIncidents({ status: "PENDING_REVIEW", limit: 3 }).catch(() => [] as AuthorityIncident[]),
       ]);
       setStats(statsData);
       setResourceSummary(resSummary);
+      setPendingIncidents(pendingData);
       setError("");
     } catch {
       setError("Unable to refresh dashboard metrics.");
@@ -35,6 +59,27 @@ export function AuthorityDashboard() {
       setIsLoading(false);
     }
   }, []);
+
+  const handleApprove = async (incident: AuthorityIncident) => {
+    if (incident.version === undefined || !incident.activeRecommendation) {
+      setActionError("Cannot approve without an active recommendation.");
+      return;
+    }
+    setApprovingId(incident.id);
+    setActionError("");
+    try {
+      await approveIncident(incident.id, {
+        expected_version: incident.version,
+        recommendation_id: incident.activeRecommendation.id,
+      });
+      await fetchData();
+    } catch (err) {
+      setActionError(err instanceof ApiRequestError ? err.error.message : "Failed to approve recommendation.");
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
 
   useEffect(() => {
     void fetchData();
@@ -76,7 +121,7 @@ export function AuthorityDashboard() {
           </p>
         </div>
         <a
-          href="#incident-queue"
+          href="/authority/incidents"
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-[#DFE6EF] rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors self-start md:self-auto"
         >
           <span>View all incidents</span>
@@ -260,146 +305,194 @@ export function AuthorityDashboard() {
                 <span>AI Recommendations</span>
               </div>
               <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                • 3 Pending
+                • {pendingIncidents.length} Pending
               </span>
             </div>
 
-            <p className="text-xs text-blue-700 bg-blue-50/70 border border-blue-100 p-2 rounded-lg mb-4">
-              🛡️ Suggestions only. Human approval is required before dispatch.
-            </p>
-
-            <div className="space-y-3">
-              {/* Recommendation Card 1 */}
-              <div className="p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/40 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#172B45]">Building Collapse</span>
-                  <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                    • Critical
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Deploy 2 rescue teams + 1 ambulance. Nearest suitable hospital: City General.
-                </p>
-                <div className="flex items-center gap-2 pt-1">
-                  <a
-                    href="#incident-queue"
-                    className="text-xs font-semibold px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    Approve
-                  </a>
-                  <a
-                    href="#incident-queue"
-                    className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50"
-                  >
-                    Review Incident
-                  </a>
-                </div>
+            {actionError && (
+              <div className="mb-3 p-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between">
+                <span>⚠️ {actionError}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionError("")}
+                  className="text-red-500 font-bold ml-2 cursor-pointer bg-transparent border-0"
+                >
+                  ✕
+                </button>
               </div>
+            )}
 
-              {/* Recommendation Card 2 */}
-              <div className="p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/40 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#172B45]">Urban Flooding</span>
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                    • High
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Assign 1 rescue team. Redirect ambulance through an alternate route.
+            {pendingIncidents.length === 0 ? (
+              <div className="py-7 px-4 text-center flex flex-col items-center justify-center gap-1.5 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+                <span className="text-xl">✅</span>
+                <div className="text-xs font-bold text-[#172B45]">No pending AI recommendations</div>
+                <p className="text-[11px] text-slate-500 max-w-xs m-0">
+                  All reported emergencies have been triaged or dispatched. New incoming plans will appear here automatically.
                 </p>
-                <div className="flex items-center gap-2 pt-1">
-                  <a
-                    href="#incident-queue"
-                    className="text-xs font-semibold px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    Approve
-                  </a>
-                  <a
-                    href="#incident-queue"
-                    className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50"
-                  >
-                    Review Incident
-                  </a>
-                </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingIncidents.map((incident) => {
+                  const hazardTitle =
+                    incident.hazard_types.length > 0
+                      ? incident.hazard_types.map((h) => getHazardInfo(h).label).join(", ")
+                      : incident.code;
+                  const priority =
+                    incident.effective_priority_level || incident.urgency || "Pending";
+                  const priorityClasses = getPriorityBadgeClasses(priority);
+
+                  const unitsRequested = incident.activeRecommendation?.requested
+                    ? Object.entries(incident.activeRecommendation.requested)
+                        .filter(([, count]) => count > 0)
+                        .map(([type, count]) => `${count} ${formatResourceName(type)}`)
+                        .join(" + ")
+                    : "";
+                  const hospitalName = incident.activeRecommendation?.hospital?.name;
+                  const recommendationSummary = unitsRequested
+                    ? `Deploy ${unitsRequested}.${hospitalName ? ` Nearest suitable hospital: ${hospitalName}.` : ""}`
+                    : incident.activeRecommendation?.rationale ||
+                      incident.summary ||
+                      incident.description ||
+                      "Review triage assessment.";
+
+                  const isApproving = approvingId === incident.id;
+                  const hasActiveRecommendation = Boolean(incident.activeRecommendation);
+
+                  return (
+                    <div
+                      key={incident.id}
+                      className="p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/40 space-y-2 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-sm text-[#172B45] truncate">
+                            {hazardTitle}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                            {incident.code}
+                          </span>
+                        </div>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${priorityClasses}`}>
+                          • {priority}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed m-0">
+                        {recommendationSummary}
+                      </p>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleApprove(incident)}
+                          disabled={isApproving || !hasActiveRecommendation}
+                          className="text-xs font-semibold px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
+                          title={
+                            !hasActiveRecommendation
+                              ? "Review incident to compute recommendation before approving"
+                              : "Approve recommendation and dispatch units"
+                          }
+                        >
+                          {isApproving ? "Approving..." : "Approve"}
+                        </button>
+                        {inRouter ? (
+                          <Link
+                            to={`/authority/incidents?incident=${encodeURIComponent(incident.code)}`}
+                            className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
+                          >
+                            Review Incident
+                          </Link>
+                        ) : (
+                          <a
+                            href={`/authority/incidents?incident=${encodeURIComponent(incident.code)}`}
+                            className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
+                          >
+                            Review Incident
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Response Fleet Availability & Demand (Screen 3 & Test Assertions) */}
-      <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 md:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <h3 className="text-lg font-bold text-[#172B45]">
-              Response Fleet Availability & Demand
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Required units calculated from active incidents pending authority dispatch.
-            </p>
-          </div>
-          {hasShortages && (
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold rounded-lg">
-              <span>⚠️</span>
-              <span>Resource Shortage Detected</span>
+      {resourceSummary && (
+        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 md:p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 className="text-lg font-bold text-[#172B45]">
+                Response Fleet Availability & Demand
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Required units calculated from active incidents pending authority dispatch.
+              </p>
             </div>
-          )}
-        </div>
-
-        {/* 4 Cards with Progress Bars matching Screen 3 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {resourceSummary?.types.map((item) => {
-            const needed = item.needed ?? 0;
-            const isShortage = needed > item.available;
-            const label = RESOURCE_TYPE_LABELS[item.type] || item.type;
-            const pct = item.total > 0 ? Math.round((item.available / item.total) * 100) : 0;
-
-            return (
-              <div
-                key={item.type}
-                className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#172B45]">{label}</span>
-                  {isShortage ? (
-                    <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                      Shortage (-{needed - item.available})
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      Adequate
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-[#172B45] font-mono">{item.available}</span>
-                  <span className="text-xs text-slate-400">/ {item.total} available</span>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className={`h-1.5 rounded-full transition-all ${isShortage ? "bg-amber-500" : "bg-blue-600"}`}
-                    style={{ width: `${Math.min(pct, 100)}%` }}
-                  />
-                </div>
-
-                <div className="text-[11px] text-slate-400 flex justify-between">
-                  <span>{item.assigned} assigned</span>
-                  <span>{needed} needed</span>
-                </div>
+            {hasShortages && (
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold rounded-lg">
+                <span>⚠️</span>
+                <span>Resource Shortage Detected</span>
               </div>
-            );
-          })}
-        </div>
+            )}
+          </div>
 
-        {/* Live status banner at bottom */}
-        <div className="pt-2 flex items-center gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Live updates enabled - Incident, resource and hospital changes appear automatically.</span>
+          {/* 4 Cards with Progress Bars matching Screen 3 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {resourceSummary.types.map((item) => {
+              const needed = item.needed ?? 0;
+              const isShortage = needed > item.available;
+              const label = RESOURCE_TYPE_LABELS[item.type] || item.type;
+              const pct = item.total > 0 ? Math.round((item.available / item.total) * 100) : 0;
+
+              return (
+                <div
+                  key={item.type}
+                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#172B45]">{label}</span>
+                    {isShortage ? (
+                      <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                        Shortage (-{needed - item.available})
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        Adequate
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-black text-[#172B45] font-mono">{item.available}</span>
+                    <span className="text-xs text-slate-400">/ {item.total} available</span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-1.5 rounded-full transition-all ${isShortage ? "bg-amber-500" : "bg-blue-600"}`}
+                      style={{ width: `${Math.min(pct, 100)}%` }}
+                    />
+                  </div>
+
+                  <div className="text-[11px] text-slate-400 flex justify-between">
+                    <span>{item.assigned} assigned</span>
+                    <span>{needed} needed</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Live status banner at bottom */}
+          <div className="pt-2 flex items-center gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <span>Live updates enabled - Incident, resource and hospital changes appear automatically.</span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

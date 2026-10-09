@@ -3,6 +3,7 @@ import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { ApiRequestError } from "../../shared/api/client";
 import {
   approveIncident,
+  getAuthorityIncidentById,
   getAuthorityIncidents,
   reanalyzeIncident,
   rejectIncident,
@@ -16,11 +17,44 @@ import {
   formatIncidentTimestamp,
   getHazardInfo,
 } from "./utils";
-import styles from "./incident-queue.module.css";
 
 type FilterTab = "ALL" | "ANALYZING" | "PENDING_REVIEW" | "SUBMITTED" | "MANUAL_REVIEW";
 
 const PAGE_SIZE = 50;
+
+function getStatusBadgeClasses(status: string): string {
+  switch (status) {
+    case "ANALYZING":
+      return "bg-blue-50 border border-blue-200 text-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.1)]";
+    case "PENDING_REVIEW":
+      return "bg-amber-50 border border-amber-200 text-amber-700";
+    case "SUBMITTED":
+      return "bg-slate-100 border border-slate-200 text-slate-600";
+    case "DISPATCHED":
+      return "bg-sky-50 border border-sky-200 text-sky-700";
+    case "RESOLVED":
+      return "bg-emerald-50 border border-emerald-200 text-emerald-700";
+    case "REJECTED":
+      return "bg-red-50 border border-red-200 text-red-600";
+    default:
+      return "bg-slate-100 border border-slate-200 text-slate-600";
+  }
+}
+
+function getUrgencyBadgeClasses(urgency?: string | null): string {
+  switch (urgency?.toUpperCase()) {
+    case "CRITICAL":
+      return "bg-red-50 text-red-600 border border-red-200";
+    case "HIGH":
+      return "bg-orange-50 text-orange-600 border border-orange-200";
+    case "MEDIUM":
+      return "bg-amber-50 text-amber-700 border border-amber-200";
+    case "LOW":
+      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+    default:
+      return "bg-slate-100 text-slate-600 border border-slate-200";
+  }
+}
 
 interface IncidentQueueInternalProps {
   searchParams: URLSearchParams;
@@ -33,6 +67,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   const priorityFilter = searchParams.get("priority") || "";
   const hazardFilter = searchParams.get("hazard") || "";
   const page = Math.max(0, parseInt(searchParams.get("page") || "0", 10) || 0);
+  const incidentQueryParam = searchParams.get("incident") || searchParams.get("selected") || "";
 
   const [incidents, setIncidents] = useState<AuthorityIncident[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -47,6 +82,64 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [newIncidentIds, setNewIncidentIds] = useState<Set<string>>(new Set());
   const prevIdsRef = useRef<Set<string>>(new Set());
+
+  const handleSelectIncident = (incident: AuthorityIncident) => {
+    setSelectedIncident(incident);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("incident", incident.code);
+      return next;
+    });
+  };
+
+  const handleCloseInspector = () => {
+    setSelectedIncident(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("incident");
+      next.delete("selected");
+      return next;
+    });
+  };
+
+  // Synchronize URL ?incident=... parameter with inspector selection
+  useEffect(() => {
+    if (!incidentQueryParam) return;
+
+    const target = incidentQueryParam.toLowerCase();
+    const found = incidents.find(
+      (i) => i.code.toLowerCase() === target || i.id.toLowerCase() === target
+    );
+
+    if (found) {
+      setSelectedIncident(found);
+    } else {
+      let isMounted = true;
+      const fetchTarget = async () => {
+        try {
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(incidentQueryParam);
+          if (isUuid) {
+            const inc = await getAuthorityIncidentById(incidentQueryParam);
+            if (isMounted && inc) {
+              setSelectedIncident(inc);
+            }
+          } else {
+            const all = await getAuthorityIncidents({ limit: 100 });
+            const matched = all.find((i) => i.code.toLowerCase() === target);
+            if (isMounted && matched) {
+              setSelectedIncident(matched);
+            }
+          }
+        } catch {
+          // Gracefully continue if target incident is not found
+        }
+      };
+      void fetchTarget();
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [incidentQueryParam, incidents]);
 
   const setTab = (newTab: FilterTab) => {
     setSearchParams((prev) => {
@@ -349,35 +442,35 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   }, [incidents, tab, searchQuery]);
 
   return (
-    <section className={styles.container} id="incidents">
+    <section className="flex flex-col gap-6 w-full min-w-0 text-[#172B45]" id="incidents">
       <span id="incident-queue" className="sr-only" />
       {/* Header Area */}
-      <div className={styles.headerArea}>
-        <div className={styles.titleArea}>
-          <div className={styles.titleRow}>
-            <h1 className={styles.pageTitle}>Incident Operations</h1>
-            <span className={styles.triageBadge}>LIVE TRIAGE</span>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between flex-wrap gap-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172B45] tracking-tight m-0">Incident Operations</h1>
+            <span className="bg-blue-50 border border-blue-200 text-[#245BD7] text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full uppercase">LIVE TRIAGE</span>
           </div>
-          <p className={styles.pageSubtitle}>
+          <p className="text-sm text-slate-500 m-0">
             AI analysis is advisory and always requires authority review.
           </p>
         </div>
 
-        <div className={styles.headerActions}>
-          <div className={styles.liveIndicator}>
-            <span className={styles.livePulseDot} />
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-800">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#22c55e] animate-pulse" />
             <span>
               {hasAnalyzing ? "AI Processing Active (Syncing 3s)" : "Live Feed Active (8s)"}
             </span>
           </div>
           {lastUpdatedAt && (
-            <span className={styles.lastUpdatedText}>
+            <span className="text-xs text-slate-500 inline-flex items-center">
               Updated {lastUpdatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           )}
           <button
             type="button"
-            className={styles.refreshBtn}
+            className="inline-flex items-center gap-1.5 bg-white border border-[#DFE6EF] rounded-lg text-xs font-semibold text-[#172B45] px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             onClick={() => void load(true)}
             disabled={isLoading}
             aria-label="Refresh incident queue"
@@ -388,27 +481,14 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
         </div>
       </div>
 
-      {/* AI Advisory Notice */}
-      <div className={styles.advisoryBanner}>
-        <div className={styles.advisoryIcon}>🛡️</div>
-        <div className={styles.advisoryContent}>
-          <div className={styles.advisoryTitle}>AI Analysis Advisory Notice</div>
-          <p className={styles.advisoryText}>
-            AI analysis is advisory and always requires authority review. All hazard
-            classifications, urgency levels, and recommended units must be verified by
-            a human authority before dispatch.
-          </p>
-        </div>
-      </div>
-
       {/* Error Alert Bar */}
       {error && (
-        <div className={styles.alertBar} role="alert">
+        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700 flex items-center justify-between shadow-sm" role="alert">
           <span>⚠️ {error}</span>
           <button
             type="button"
             onClick={() => setError("")}
-            style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}
+            className="bg-transparent border-0 text-inherit cursor-pointer text-sm font-bold"
           >
             ✕
           </button>
@@ -416,190 +496,212 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
       )}
 
       {/* Metrics Bar */}
-      <div className={styles.metricsGrid}>
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Total Incidents</span>
-            <span className={styles.metricIcon}>📋</span>
+            <span className="text-base">📋</span>
           </div>
-          <div className={styles.metricValue}>{metrics.total}</div>
-          <div className={styles.metricSubtext}>Reported emergencies</div>
+          <div className="text-3xl font-extrabold text-[#172B45] font-mono leading-tight">{metrics.total}</div>
+          <div className="text-xs text-slate-500">Reported emergencies</div>
         </div>
 
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>In AI Triage</span>
-            <span className={styles.metricIcon}>⏳</span>
+            <span className="text-base">⏳</span>
           </div>
-          <div className={styles.metricValue} style={{ color: "#818cf8" }}>
+          <div className="text-3xl font-extrabold text-indigo-500 font-mono leading-tight">
             {metrics.analyzing}
           </div>
-          <div className={styles.metricSubtext}>Active model extraction</div>
+          <div className="text-xs text-slate-500">Active model extraction</div>
         </div>
 
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Pending Review</span>
-            <span className={styles.metricIcon}>⚡</span>
+            <span className="text-base">⚡</span>
           </div>
-          <div className={styles.metricValue} style={{ color: "#fbbf24" }}>
+          <div className="text-3xl font-extrabold text-amber-500 font-mono leading-tight">
             {metrics.pendingReview}
           </div>
-          <div className={styles.metricSubtext}>Awaiting dispatch review</div>
+          <div className="text-xs text-slate-500">Awaiting dispatch review</div>
         </div>
 
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Manual Review</span>
-            <span className={styles.metricIcon}>⚠️</span>
+            <span className="text-base">⚠️</span>
           </div>
           <div
-            className={styles.metricValue}
-            style={{ color: metrics.manualReview > 0 ? "#f87171" : "#94a3b8" }}
+            className={`text-3xl font-extrabold font-mono leading-tight ${metrics.manualReview > 0 ? "text-red-500" : "text-slate-400"}`}
           >
             {metrics.manualReview}
           </div>
-          <div className={styles.metricSubtext}>Fallback intervention needed</div>
+          <div className="text-xs text-slate-500">Fallback intervention needed</div>
         </div>
       </div>
 
       {/* Controls Bar: Filter Tabs & Dropdowns & Search */}
-      <div className={styles.controlsBar}>
-        <div className={styles.filterTabs} role="tablist">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 bg-[#EEF2F6] border border-[#DFE6EF] p-1 rounded-xl overflow-x-auto max-w-full" role="tablist">
           <button
             type="button"
-            className={`${styles.tabBtn} ${tab === "ALL" ? styles.tabBtnActive : ""}`}
+            className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              tab === "ALL"
+                ? "bg-[#245BD7] text-white font-bold shadow-sm"
+                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+            }`}
             onClick={() => setTab("ALL")}
           >
             <span>All Incidents</span>
-            <span className={styles.tabCount}>{metrics.total}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "ALL" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.total}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${tab === "ANALYZING" ? styles.tabBtnActive : ""}`}
+            className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              tab === "ANALYZING"
+                ? "bg-[#245BD7] text-white font-bold shadow-sm"
+                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+            }`}
             onClick={() => setTab("ANALYZING")}
           >
             <span>Analyzing</span>
-            <span className={styles.tabCount}>{metrics.analyzing}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "ANALYZING" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.analyzing}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${tab === "PENDING_REVIEW" ? styles.tabBtnActive : ""}`}
+            className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              tab === "PENDING_REVIEW"
+                ? "bg-[#245BD7] text-white font-bold shadow-sm"
+                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+            }`}
             onClick={() => setTab("PENDING_REVIEW")}
           >
             <span>Pending Review</span>
-            <span className={styles.tabCount}>{metrics.pendingReview}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "PENDING_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.pendingReview}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${tab === "SUBMITTED" ? styles.tabBtnActive : ""}`}
+            className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              tab === "SUBMITTED"
+                ? "bg-[#245BD7] text-white font-bold shadow-sm"
+                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+            }`}
             onClick={() => setTab("SUBMITTED")}
           >
             <span>Submitted</span>
-            <span className={styles.tabCount}>{metrics.submitted}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "SUBMITTED" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.submitted}</span>
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${tab === "MANUAL_REVIEW" ? styles.tabBtnActive : ""}`}
+            className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              tab === "MANUAL_REVIEW"
+                ? "bg-[#245BD7] text-white font-bold shadow-sm"
+                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+            }`}
             onClick={() => setTab("MANUAL_REVIEW")}
           >
             <span>Needs Manual Review</span>
-            <span className={styles.tabCount}>{metrics.manualReview}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "MANUAL_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.manualReview}</span>
           </button>
         </div>
 
-        <div className={styles.searchBox}>
-          <span className={styles.searchIcon}>🔍</span>
-          <input
-            type="text"
-            aria-label="Search incidents by code, hazard, or location"
-            className={styles.searchInput}
-            placeholder="Search code, hazard, location..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer" }}
-            >
-              ✕
-            </button>
-          )}
-        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center bg-white border border-[#DFE6EF] rounded-xl px-3 py-2 gap-2 min-w-[240px] shadow-sm hover:border-slate-300 focus-within:border-[#245BD7] focus-within:ring-2 focus-within:ring-[#245BD7]/15 transition-all">
+            <span className="text-slate-400 text-xs">🔍</span>
+            <input
+              type="text"
+              aria-label="Search incidents by code, hazard, or location"
+              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm w-full placeholder:text-slate-400"
+              placeholder="Search code, hazard, location..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="bg-transparent border-0 text-slate-400 hover:text-slate-600 cursor-pointer text-xs"
+              >
+                ✕
+              </button>
+            )}
+          </div>
 
-        <div className={styles.searchBox}>
-          <select
-            aria-label="Filter by priority"
-            className={styles.searchInput}
-            value={priorityFilter}
-            onChange={(event) => setPriority(event.target.value)}
-          >
-            <option value="">All priorities</option>
-            {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by hazard"
-            className={styles.searchInput}
-            value={hazardFilter}
-            onChange={(event) => setHazard(event.target.value)}
-          >
-            <option value="">All hazards</option>
-            {[
-              "BUILDING_COLLAPSE",
-              "EARTHQUAKE",
-              "FIRE",
-              "FLOOD",
-              "LANDSLIDE",
-              "ROAD_ACCIDENT",
-              "OTHER",
-            ].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2 bg-white border border-[#DFE6EF] rounded-xl px-3 py-1.5 shadow-sm">
+            <select
+              aria-label="Filter by priority"
+              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm py-1 cursor-pointer"
+              value={priorityFilter}
+              onChange={(event) => setPriority(event.target.value)}
+            >
+              <option value="">All priorities</option>
+              {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+            <span className="text-slate-300">|</span>
+            <select
+              aria-label="Filter by hazard"
+              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm py-1 cursor-pointer"
+              value={hazardFilter}
+              onChange={(event) => setHazard(event.target.value)}
+            >
+              <option value="">All hazards</option>
+              {[
+                "BUILDING_COLLAPSE",
+                "EARTHQUAKE",
+                "FIRE",
+                "FLOOD",
+                "LANDSLIDE",
+                "ROAD_ACCIDENT",
+                "OTHER",
+              ].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Split-pane: queue table on left, inspector panel on right when selected */}
-      <div className={selectedIncident ? styles.queueAndInspector : undefined}>
-        <div className={selectedIncident ? styles.queuePane : undefined}>
+      {/* Split-pane: queue table on left, persistent inspector panel on right when selected */}
+      <div className={selectedIncident ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,1fr)] gap-5 items-start w-full min-w-0" : undefined}>
+        <div className={selectedIncident ? "min-w-0 flex flex-col" : undefined}>
           {/* Table Card */}
-          <div className={styles.tableCard}>
-            <div className={styles.tableToolbar}>
-              <span className={styles.tableTitle}>Incident Queue</span>
-              <span className={styles.tableMeta}>
+          <div className="bg-white border border-[#DFE6EF] rounded-2xl overflow-hidden shadow-sm">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-[#DFE6EF]">
+              <span className="text-sm font-bold text-[#172B45]">Incident Queue</span>
+              <span className="text-xs text-slate-500">
                 Showing {filteredIncidents.length} incidents on page {page + 1}
               </span>
             </div>
 
             {incidents.length === 0 ? (
-              <div className={styles.emptyState}>
-                <div className={styles.emptyIcon}>🛡️</div>
-                <div className={styles.emptyTitle}>No incidents reported yet.</div>
-                <p className={styles.emptyText}>
+              <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                <div className="text-3xl">🛡️</div>
+                <div className="text-base font-bold text-[#172B45]">No incidents reported yet.</div>
+                <p className="text-xs sm:text-sm text-slate-500 max-w-md m-0">
                   Incoming reports from citizens will appear here in real time.
                 </p>
               </div>
             ) : (
-              <div className={styles.tableWrapper}>
-                <table className={styles.table}>
+              <div className="overflow-x-auto w-full">
+                <table className="w-full border-collapse text-left text-xs sm:text-sm">
                   <thead>
                     <tr>
-                      <th>Incident</th>
-                      <th>Priority</th>
-                      <th>People</th>
-                      <th>Status</th>
-                      <th>Analysis</th>
-                      <th>Location</th>
-                      <th>Emergency Description</th>
-                      <th>Action</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Incident</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Priority</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">People</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Status</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Analysis</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Location</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Emergency Description</th>
+                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -611,15 +713,19 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                       return (
                         <tr
                           key={incident.id}
-                          className={`${styles.tableRow} ${isNewlyAdded ? styles.newRowHighlight : ""} ${isSelected ? styles.tableRowSelected : ""}`}
-                          onClick={() => setSelectedIncident(incident)}
+                          className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${
+                            isNewlyAdded ? "animate-highlight-fade" : ""
+                          } ${isSelected ? "!bg-[#EAF1FF] shadow-[inset_3px_0_0_#245BD7]" : ""}`}
+                          onClick={() => handleSelectIncident(incident)}
                         >
                           {/* Incident Code & Time */}
-                          <td>
-                            <div className={styles.incidentCell}>
-                              <span className={styles.incidentCode}>{incident.code}</span>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <div className="flex flex-col gap-1">
+                              <span className="font-mono text-xs font-bold text-[#245BD7] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md inline-block whitespace-nowrap tracking-wide">
+                                {incident.code}
+                              </span>
                               <span
-                                className={styles.timeText}
+                                className="text-[11px] text-slate-400 whitespace-nowrap"
                                 title={formatExactDateTime(incident.created_at, true)}
                               >
                                 {formatIncidentTimestamp(incident.created_at)}
@@ -628,8 +734,8 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Priority */}
-                          <td>
-                            <span className={styles.urgencyBadge}>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold tracking-wider uppercase whitespace-nowrap ${getUrgencyBadgeClasses(incident.effective_priority_level)}`}>
                               {incident.effective_priority_level || "Pending"}
                               {incident.priority_score !== null && incident.priority_score !== undefined
                                 ? ` · ${incident.priority_score}`
@@ -637,58 +743,52 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                             </span>
                           </td>
 
-                          <td>{incident.people_count === null ? "Unknown" : incident.people_count}</td>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle font-medium">
+                            {incident.people_count === null ? "Unknown" : incident.people_count}
+                          </td>
 
                           {/* Status */}
-                          <td>
-                            <span
-                              className={`${styles.statusBadge} ${
-                                styles[`status_${incident.status}`] || ""
-                              }`}
-                            >
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide whitespace-nowrap ${getStatusBadgeClasses(incident.status)}`}>
                               {incident.status === "ANALYZING" && (
-                                <span className={styles.pulseDot} />
+                                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                               )}
                               {incident.status}
                             </span>
                           </td>
 
                           {/* Analysis Column */}
-                          <td>
-                            <div className={styles.analysisCell}>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <div className="flex flex-col gap-1.5 max-w-[280px]">
                               {incident.status === "ANALYZING" ? (
-                                <span className={styles.analyzingChip}>
-                                  <span className={styles.pulseDot} />
+                                <span className="inline-flex items-center gap-1.5 text-xs text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                                   AI analysis in progress...
                                 </span>
                               ) : incident.needs_manual_review ? (
-                                <div className={styles.manualReviewChip}>
+                                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-md">
                                   <span>⚠️</span>
                                   <span>Analysis failed — enter details manually</span>
                                 </div>
                               ) : incident.hazard_types && incident.hazard_types.length > 0 ? (
                                 <>
-                                  <div className={styles.analysisRow}>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     {incident.urgency && (
-                                      <span
-                                        className={`${styles.urgencyBadge} ${
-                                          styles[`urgency_${incident.urgency.toUpperCase()}`] || ""
-                                        }`}
-                                      >
+                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold tracking-wider uppercase whitespace-nowrap ${getUrgencyBadgeClasses(incident.urgency)}`}>
                                         {incident.urgency}
                                       </span>
                                     )}
                                     {incident.people_count !== null && (
-                                      <span className={styles.peopleBadge}>
+                                      <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
                                         👥 {incident.people_count}
                                       </span>
                                     )}
                                   </div>
-                                  <div className={styles.chipsRow}>
+                                  <div className="flex items-center gap-1 flex-wrap">
                                     {incident.hazard_types.map((h) => {
                                       const info = getHazardInfo(h);
                                       return (
-                                        <span key={h} className={styles.hazardChip}>
+                                        <span key={h} className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
                                           <span>{info.icon}</span>
                                           <span>{info.label}</span>
                                         </span>
@@ -697,7 +797,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                                   </div>
                                 </>
                               ) : (
-                                <span style={{ color: "#64748b", fontSize: "0.8125rem" }}>
+                                <span className="text-slate-400 text-xs">
                                   {incident.status === "SUBMITTED"
                                     ? "Queued for analysis..."
                                     : "— · —"}
@@ -707,17 +807,17 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Location */}
-                          <td>
-                            <div className={styles.locationCell}>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <div className="flex items-start gap-1.5 text-xs text-slate-600 max-w-[220px] leading-relaxed">
                               <span>📍</span>
                               <span>{incident.location_text || "—"}</span>
                             </div>
                           </td>
 
                           {/* Emergency Description */}
-                          <td>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
                             <div
-                              className={styles.summaryCell}
+                              className="max-w-[480px] min-w-[240px] text-xs leading-relaxed text-[#172B45] break-words whitespace-pre-wrap"
                               title={incident.description || incident.summary || ""}
                             >
                               {incident.description || incident.summary || "—"}
@@ -725,12 +825,12 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Action */}
-                          <td>
-                            <div className={styles.actionCell}>
+                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                            <div className="flex items-center gap-2 whitespace-nowrap">
                               {incident.needs_manual_review && (
                                 <button
                                   type="button"
-                                  className={styles.retryBtn}
+                                  className="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 text-red-600 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer hover:bg-red-100 hover:text-red-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     void handleRetry(incident);
@@ -744,8 +844,8 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                               )}
                               <button
                                 type="button"
-                                className={styles.viewBtn}
-                                onClick={() => setSelectedIncident(incident)}
+                                className="bg-blue-50 border border-blue-200 text-[#245BD7] rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer hover:bg-blue-100 hover:text-blue-700 transition-colors"
+                                onClick={() => handleSelectIncident(incident)}
                               >
                                 {isSelected ? "Selected ✓" : "Details"}
                               </button>
@@ -760,21 +860,21 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             )}
 
             {/* Pagination Bar */}
-            <div className={styles.paginationBar}>
+            <div className="flex items-center justify-end gap-3 px-4 sm:px-5 py-3 border-t border-[#DFE6EF] bg-slate-50/80">
               <button
                 type="button"
-                className={styles.paginationBtn}
+                className="bg-white border border-[#DFE6EF] rounded-lg text-[#172B45] text-xs font-semibold px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 onClick={() => setPage(page - 1)}
                 disabled={page === 0 || isLoading}
               >
                 ← Previous
               </button>
-              <span className={styles.paginationInfo}>
+              <span className="text-xs text-slate-500 font-medium">
                 Page {page + 1}
               </span>
               <button
                 type="button"
-                className={styles.paginationBtn}
+                className="bg-white border border-[#DFE6EF] rounded-lg text-[#172B45] text-xs font-semibold px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 onClick={() => setPage(page + 1)}
                 disabled={incidents.length < PAGE_SIZE || isLoading}
               >
@@ -786,10 +886,10 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
 
         {/* Right-side persistent inspector pane */}
         {selectedIncident && (
-          <div className={styles.inspectorPane}>
+          <div className="min-w-0 lg:sticky lg:top-[4.5rem] lg:h-[calc(100dvh-5.5rem)] max-lg:max-h-[80vh] flex flex-col">
             <IncidentDetailModal
               incident={selectedIncident}
-              onClose={() => setSelectedIncident(null)}
+              onClose={handleCloseInspector}
               onRetry={handleRetry}
               isRetrying={retryingId === selectedIncident?.id}
               onSaveTriage={handleSaveTriage}

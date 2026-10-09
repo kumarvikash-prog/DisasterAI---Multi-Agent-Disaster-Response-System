@@ -8,6 +8,7 @@ import {
 } from "../features/auth";
 import { AuthorityLayout } from "../features/authority-navigation";
 import { AuthorityHomePage } from "../pages/AuthorityHomePage";
+import { IncidentsPage } from "../pages/IncidentsPage";
 import { HospitalsPage } from "../pages/HospitalsPage";
 import { ResourcesPage } from "../pages/ResourcesPage";
 import { CitizenHomePage } from "../pages/CitizenHomePage";
@@ -49,6 +50,7 @@ export function AppRouter() {
           }
         >
           <Route index element={<AuthorityHomePage />} />
+          <Route path="incidents" element={<IncidentsPage />} />
           <Route path="resources" element={<ResourcesPage />} />
           <Route path="hospitals" element={<HospitalsPage />} />
         </Route>

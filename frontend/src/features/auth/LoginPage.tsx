@@ -2,20 +2,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import illustrationImg from "../../assets/disasterai-login-illustration.png";
 import { authApi } from "../../shared/api/auth";
 import { ApiRequestError } from "../../shared/api/client";
 import {
   ArrowRightIcon,
-  ClockIcon,
   EyeIcon,
   EyeOffIcon,
-  FileTextIcon,
   LockIcon,
   MailIcon,
-  ShieldCheckIcon,
   ShieldPlusIcon,
-  UsersIcon,
-  ZapIcon,
 } from "../../shared/components/icons";
 import { useAuthContext } from "./AuthContext";
 import { loginSchema, type LoginFormValues } from "./schemas";
@@ -81,164 +77,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#080E1A] text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
-      {/* Left Column: Hero & Branding Showcase */}
-      <section className="relative w-full lg:w-[54%] xl:w-[56%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 overflow-hidden bg-gradient-to-br from-[#0B1528] via-[#091120] to-[#050B14]">
-        {/* Ambient lighting glows */}
-        <div
-          aria-hidden="true"
-          className="absolute -top-32 -left-32 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute top-1/2 -right-24 w-80 h-80 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-24 left-1/4 w-96 h-96 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none"
-        />
-
-        {/* Top brand header */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/20">
-            <ShieldPlusIcon size={24} />
-          </div>
-          <div>
-            <span className="font-extrabold text-xl sm:text-2xl tracking-tight text-white block">
-              DisasterAI
-            </span>
-            <span className="text-xs text-slate-400 font-medium tracking-wide block">
-              Smarter response. Safer communities.
-            </span>
-          </div>
-        </div>
-
-        {/* Center content */}
-        <div className="relative z-10 my-8 sm:my-10 max-w-xl">
-          {/* Prominent logo badge */}
-          <div className="inline-flex items-center gap-3 p-2 pr-4 mb-6 rounded-2xl bg-white/[0.07] backdrop-blur-md border border-white/15 shadow-xl ring-1 ring-white/10">
-            <img
-              src="/logo.png"
-              alt="DisasterAI Emblem"
-              className="w-12 h-12 object-contain drop-shadow-md rounded-xl"
-            />
-            <div className="text-left">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400 block">
-                Next-Gen Coordination
-              </span>
-              <span className="text-xs font-medium text-slate-200 block">
-                Unified emergency response network
-              </span>
-            </div>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl xl:text-5xl font-black text-white tracking-tight leading-[1.15]">
-            From reports to{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-teal-300 bg-clip-text text-transparent">
-              real help.
-            </span>
-          </h1>
-
-          <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-            DisasterAI connects citizens, response authorities, and critical resources through
-            AI-powered incident analysis and coordinated action.
-          </p>
-
-          {/* 4 Feature highlight cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-8">
-            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 backdrop-blur-sm transition-colors">
-              <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-400/30 shrink-0">
-                <FileTextIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-semibold text-white">Quick Reporting</h2>
-                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug mt-0.5">
-                  Report emergencies with text, photo or location
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 backdrop-blur-sm transition-colors">
-              <div className="p-2 rounded-xl bg-teal-500/20 text-teal-400 border border-teal-400/30 shrink-0">
-                <ZapIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-semibold text-white">AI-Powered Analysis</h2>
-                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug mt-0.5">
-                  Identify hazards, assess severity and suggest resources
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 backdrop-blur-sm transition-colors">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-400/30 shrink-0">
-                <UsersIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-semibold text-white">Coordinated Response</h2>
-                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug mt-0.5">
-                  Enable authorities to dispatch the right resources
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 backdrop-blur-sm transition-colors">
-              <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 shrink-0">
-                <ShieldPlusIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-semibold text-white">Safer Communities</h2>
-                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug mt-0.5">
-                  Faster response. Better outcomes. Lives saved.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom proof metrics bar */}
-        <div className="relative z-10 pt-4">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 p-4 rounded-2xl bg-white/[0.05] border border-white/10 backdrop-blur-md">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400 shrink-0">
-                <UsersIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-white truncate">1,200+</div>
-                <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">People helped</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
-                <ShieldCheckIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-white truncate">98%</div>
-                <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
-                  Coordination
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
-                <ClockIcon size={18} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-white truncate">Faster</div>
-                <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
-                  Decisions
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#FAF7F5] font-sans selection:bg-blue-600 selection:text-white">
+      {/* Left Panel: Clean Image-Only Showcase */}
+      <section className="w-full lg:w-[56%] xl:w-[58%] min-h-[320px] lg:min-h-screen flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF7F5] border-b lg:border-b-0 lg:border-r border-[#EFE8E4] overflow-hidden">
+        <div className="w-full max-w-4xl flex items-center justify-center">
+          <img
+            src={illustrationImg}
+            alt="DisasterAI Emergency Response Operations Illustration"
+            className="w-full h-auto max-h-[85vh] object-contain select-none"
+          />
         </div>
       </section>
 
-      {/* Right Column: Clean, Modern Login Form Card */}
-      <section className="w-full lg:w-[46%] xl:w-[44%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 bg-[#F8FAFC] text-slate-900">
-        {/* Support link in header */}
+      {/* Right Panel: Login Form Card */}
+      <section className="w-full lg:w-[44%] xl:w-[42%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-14 bg-[#F8FAFC] text-slate-900 min-h-screen">
+        {/* Support Link */}
         <div className="flex items-center justify-end text-xs sm:text-sm text-slate-500 mb-6 lg:mb-0">
           <span>Need help?</span>
           <a
@@ -249,7 +102,7 @@ export function LoginPage() {
           </a>
         </div>
 
-        {/* Centered elevated form card */}
+        {/* Elevated Form Card */}
         <div className="w-full max-w-md mx-auto my-auto bg-white rounded-3xl p-6 sm:p-9 shadow-xl shadow-slate-200/70 border border-slate-200/80">
           <div className="flex items-center gap-2.5 mb-5">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/30">
@@ -258,9 +111,9 @@ export function LoginPage() {
             <span className="font-bold text-lg tracking-tight text-slate-900">DisasterAI</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Welcome back
-          </h2>
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-6">
             Sign in to continue to DisasterAI
           </p>
@@ -392,7 +245,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {/* Bottom copyright / security notice */}
+        {/* Footer Notice */}
         <div className="text-center text-[11px] sm:text-xs text-slate-400 mt-6 lg:mt-0">
           © 2026 DisasterAI. Emergency response coordination platform.
         </div>

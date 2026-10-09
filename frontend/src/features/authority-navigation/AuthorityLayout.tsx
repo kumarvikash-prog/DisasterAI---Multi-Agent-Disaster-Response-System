@@ -24,6 +24,7 @@ export function AuthorityLayout() {
   };
 
   const getSubpageTitle = () => {
+    if (location.pathname.includes("/incidents")) return "Incidents";
     if (location.pathname.includes("/resources")) return "Resources";
     if (location.pathname.includes("/hospitals")) return "Hospitals";
     return "Dashboard";
@@ -54,7 +55,7 @@ export function AuthorityLayout() {
               <NavLink
                 to="/authority"
                 end
-                id="nav-incidents"
+                id="nav-dashboard"
                 className={({ isActive }) =>
                   `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     isActive
@@ -67,13 +68,20 @@ export function AuthorityLayout() {
                 <span>Dashboard</span>
               </NavLink>
 
-              <a
-                href="/authority#incidents"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+              <NavLink
+                to="/authority/incidents"
+                id="nav-incidents"
+                className={({ isActive }) =>
+                  `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                    isActive
+                      ? "bg-blue-50 text-blue-700 font-bold"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`
+                }
               >
-                <ClipboardListIcon size={18} className="text-slate-400" />
+                <ClipboardListIcon size={18} />
                 <span>Incidents</span>
-              </a>
+              </NavLink>
 
               <a
                 href="/authority#live-map"
@@ -199,9 +207,64 @@ export function AuthorityLayout() {
         </header>
 
         {/* Content View */}
-        <main className="flex-1 w-full min-w-0 p-4 md:p-8 overflow-y-auto">
+        <main className="flex-1 w-full min-w-0 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
           <Outlet />
         </main>
+
+        {/* Mobile Bottom Navigation (< 768px) */}
+        <nav
+          aria-label="Mobile authority navigation"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DFE6EF] px-3 py-2 flex items-center justify-around shadow-lg"
+        >
+          <NavLink
+            to="/authority"
+            end
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
+                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            <LayoutDashboardIcon size={20} />
+            <span>Dashboard</span>
+          </NavLink>
+
+          <NavLink
+            to="/authority/incidents"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
+                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            <ClipboardListIcon size={20} />
+            <span>Incidents</span>
+          </NavLink>
+
+          <NavLink
+            to="/authority/resources"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
+                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            <TruckIcon size={20} />
+            <span>Resources</span>
+          </NavLink>
+
+          <NavLink
+            to="/authority/hospitals"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
+                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            <Building2Icon size={20} />
+            <span>Hospitals</span>
+          </NavLink>
+        </nav>
       </div>
     </div>
   );

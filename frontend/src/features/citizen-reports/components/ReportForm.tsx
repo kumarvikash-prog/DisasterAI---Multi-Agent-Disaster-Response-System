@@ -22,7 +22,6 @@ import {
   EllipsisIcon,
   SendIcon,
 } from "../../../shared/components/icons";
-import styles from "../citizen-reports.module.css";
 
 interface ReportFormProps {
   onSuccess: (report: ReportResponse) => void;
@@ -202,26 +201,27 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
   const descTrimmedLen = description.trim().length;
 
   return (
-    <form className={styles.formCard} onSubmit={handleSubmit} noValidate>
-      <div className={styles.titleArea}>
+    <form className="bg-white border border-[#DFE6EF] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
+      <div>
         <div className="flex items-center justify-between">
-          <h2 className={styles.heading}>Emergency details</h2>
+          <h2 className="text-xl font-bold text-[#172B45]">Emergency details</h2>
           <span className="text-xs text-slate-400 font-medium">* Required</span>
         </div>
-        <p className={styles.subheading}>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Provide emergency details to alert disaster response authorities.
         </p>
       </div>
 
-      {apiError && <div className={styles.bannerError}>{apiError}</div>}
+      {apiError && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium" role="alert">
+          {apiError}
+        </div>
+      )}
 
       {/* Emergency Type Selection */}
-      <div className={styles.formGroup}>
-        <label className={styles.label}>
-          <span>
-            Emergency type
-            <span className={styles.requiredStar}>*</span>
-          </span>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+          Emergency type <span className="text-red-500">*</span>
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {EMERGENCY_TYPES.map((type) => {
@@ -232,7 +232,7 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
                 key={type.id}
                 type="button"
                 onClick={() => setSelectedType(type.id)}
-                className={`flex items-center justify-between p-3 rounded-xl border text-sm font-medium transition-all ${
+                className={`flex items-center justify-between p-3 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
                   isSelected
                     ? "bg-blue-50/80 border-blue-500 text-blue-700 shadow-sm"
                     : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50/60"
@@ -258,18 +258,15 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
       </div>
 
       {/* Location Section */}
-      <div className={styles.locationSection}>
-        <div className={styles.locationTopRow}>
-          <label className={styles.label}>
-            <span>
-              Emergency location
-              <span className={styles.requiredStar}>*</span>
-            </span>
+      <div className="bg-slate-50/70 border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            Emergency location <span className="text-red-500">*</span>
           </label>
           <button
             type="button"
             id="use-my-location-btn"
-            className={styles.geoButton}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold rounded-lg hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-50"
             onClick={handleUseMyLocation}
             disabled={isPending || isLocating}
           >
@@ -277,16 +274,20 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
           </button>
         </div>
 
-        {geoError && <div className={styles.geoError}>{geoError}</div>}
+        {geoError && (
+          <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+            {geoError}
+          </div>
+        )}
 
         {/* Location Text Field */}
-        <div className={styles.formGroup}>
+        <div>
           <input
             id="report-location-text"
             name="locationText"
             type="text"
             maxLength={300}
-            className={styles.input}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFE6EF] bg-white text-[#172B45] text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all disabled:bg-slate-100"
             placeholder="Enter a street, landmark or area (e.g. Near Central Metro Station)"
             value={locationText}
             onChange={(e) => setLocationText(e.target.value)}
@@ -310,17 +311,19 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
         </label>
 
         {/* Lat / Long Coordinates Grid */}
-        <div className={styles.coordsGrid}>
-          <div className={styles.formGroup}>
-            <label htmlFor="report-latitude" className={styles.label}>
-              Latitude (-90 to 90)<span className={styles.requiredStar}>*</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="report-latitude" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Latitude (-90 to 90)<span className="text-red-500">*</span>
             </label>
             <input
               id="report-latitude"
               name="latitude"
               type="number"
               step="any"
-              className={`${styles.input} ${errors.latitude ? styles.inputError : ""}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+                errors.latitude ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+              }`}
               placeholder="e.g. 23.259933"
               value={latitude}
               onChange={(e) => setLatitude(e.target.value)}
@@ -328,20 +331,22 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
               required
             />
             {errors.latitude && (
-              <span className={styles.errorText}>{errors.latitude}</span>
+              <span className="text-xs text-red-600 font-medium mt-1 block">{errors.latitude}</span>
             )}
           </div>
 
-          <div className={styles.formGroup}>
-            <label htmlFor="report-longitude" className={styles.label}>
-              Longitude (-180 to 180)<span className={styles.requiredStar}>*</span>
+          <div>
+            <label htmlFor="report-longitude" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Longitude (-180 to 180)<span className="text-red-500">*</span>
             </label>
             <input
               id="report-longitude"
               name="longitude"
               type="number"
               step="any"
-              className={`${styles.input} ${errors.longitude ? styles.inputError : ""}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+                errors.longitude ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+              }`}
               placeholder="e.g. 77.412615"
               value={longitude}
               onChange={(e) => setLongitude(e.target.value)}
@@ -349,31 +354,28 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
               required
             />
             {errors.longitude && (
-              <span className={styles.errorText}>{errors.longitude}</span>
+              <span className="text-xs text-red-600 font-medium mt-1 block">{errors.longitude}</span>
             )}
           </div>
         </div>
       </div>
 
       {/* Description Field */}
-      <div className={styles.formGroup}>
-        <label htmlFor="report-description" className={styles.label}>
-          <span>
-            What is happening?
-            <span className={styles.requiredStar}>*</span>
-          </span>
-          <span
-            className={
-              descTrimmedLen > 2000 ? styles.charCountOver : styles.charCount
-            }
-          >
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label htmlFor="report-description" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            What is happening? <span className="text-red-500">*</span>
+          </label>
+          <span className={`text-xs ${descTrimmedLen > 2000 ? "text-red-600 font-bold" : "text-slate-400"}`}>
             {descTrimmedLen}/2000
           </span>
-        </label>
+        </div>
         <textarea
           id="report-description"
           name="description"
-          className={`${styles.textarea} ${errors.description ? styles.inputError : ""}`}
+          className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all min-h-[120px] resize-y disabled:bg-slate-100 ${
+            errors.description ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+          }`}
           placeholder="Describe the situation, hazards observed, immediate dangers, or trapped individuals (min 10 characters)..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -381,19 +383,21 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
           required
         />
         {errors.description && (
-          <span className={styles.errorText}>{errors.description}</span>
+          <span className="text-xs text-red-600 font-medium mt-1 block">{errors.description}</span>
         )}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 mt-1">
           Useful details help the authority assess the situation and dispatch appropriate units.
         </p>
       </div>
 
       {/* People Affected Field */}
-      <div className={styles.formGroup}>
-        <label htmlFor="report-people-count" className={styles.label}>
-          <span>People affected (approx.)</span>
-          <span className={styles.optionalBadge}>(Optional)</span>
-        </label>
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label htmlFor="report-people-count" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            People affected (approx.)
+          </label>
+          <span className="text-xs text-slate-400 font-normal">(Optional)</span>
+        </div>
         <input
           id="report-people-count"
           name="peopleCount"
@@ -401,16 +405,18 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
           min="0"
           max="100000"
           step="1"
-          className={`${styles.input} ${errors.peopleCount ? styles.inputError : ""}`}
+          className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+            errors.peopleCount ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+          }`}
           placeholder="e.g. 0, 5, 20 (leave empty if unknown)"
           value={peopleCount}
           onChange={(e) => setPeopleCount(e.target.value)}
           disabled={isPending}
         />
         {errors.peopleCount && (
-          <span className={styles.errorText}>{errors.peopleCount}</span>
+          <span className="text-xs text-red-600 font-medium mt-1 block">{errors.peopleCount}</span>
         )}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 mt-1">
           An estimate is fine. Minimum 0. Leave empty if unknown.
         </p>
       </div>
@@ -420,10 +426,10 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
         <p className="text-xs text-slate-400">
           Submitting sends your report for assessment. It does not confirm dispatch.
         </p>
-        <div className={styles.formActions}>
+        <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className={styles.cancelBtn}
+            className="px-4 py-2.5 rounded-xl border border-[#DFE6EF] bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
             onClick={onCancel}
             disabled={isPending}
           >
@@ -432,7 +438,7 @@ export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormP
           <button
             type="submit"
             id="report-submit-btn"
-            className={styles.submitBtn}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50"
             disabled={isPending}
           >
             <SendIcon size={16} />

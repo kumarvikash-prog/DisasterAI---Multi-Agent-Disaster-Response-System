@@ -91,6 +91,19 @@ export function CitizenHomePage() {
   const handleBackToOverview = () => {
     setSelectedReportId(null);
     setView("overview");
+    void refetch();
+  };
+
+  const handleGoToOverview = () => {
+    setSelectedReportId(null);
+    setView("overview");
+    void refetch();
+  };
+
+  const handleGoToList = () => {
+    setSelectedReportId(null);
+    setView("list");
+    void refetch();
   };
 
   const handleDetectLocation = () => {
@@ -175,7 +188,7 @@ export function CitizenHomePage() {
             <nav className="space-y-1">
               <button
                 type="button"
-                onClick={() => setView("overview")}
+                onClick={handleGoToOverview}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                   view === "overview"
                     ? "bg-blue-50 text-blue-700 font-bold"
@@ -201,7 +214,7 @@ export function CitizenHomePage() {
 
               <button
                 type="button"
-                onClick={() => setView("list")}
+                onClick={handleGoToList}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                   view === "list" || view === "detail"
                     ? "bg-blue-50 text-blue-700 font-bold"
@@ -355,7 +368,7 @@ export function CitizenHomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setView("list")}
+                  onClick={handleGoToList}
                   className="hidden md:inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DFE6EF] rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors self-start md:self-auto"
                 >
                   <ClipboardListIcon size={16} className="text-blue-600" />
@@ -538,7 +551,7 @@ export function CitizenHomePage() {
                   <h2 className="text-lg font-bold text-[#172B45]">Recent reports</h2>
                   <button
                     type="button"
-                    onClick={() => setView("list")}
+                    onClick={handleGoToList}
                     className="text-xs md:text-sm font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1"
                   >
                     <span>View all</span>
@@ -895,7 +908,7 @@ export function CitizenHomePage() {
         >
           <button
             type="button"
-            onClick={() => setView("overview")}
+            onClick={handleGoToOverview}
             className={`flex flex-col items-center gap-1 text-[11px] font-semibold py-1 px-2 transition-colors ${
               view === "overview" ? "text-blue-600" : "text-slate-400 hover:text-slate-600"
             }`}
@@ -917,7 +930,7 @@ export function CitizenHomePage() {
 
           <button
             type="button"
-            onClick={() => setView("list")}
+            onClick={handleGoToList}
             className={`flex flex-col items-center gap-1 text-[11px] font-semibold py-1 px-2 transition-colors ${
               view === "list" || view === "detail" ? "text-blue-600" : "text-slate-400 hover:text-slate-600"
             }`}

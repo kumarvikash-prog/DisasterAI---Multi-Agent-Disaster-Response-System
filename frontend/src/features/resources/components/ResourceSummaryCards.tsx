@@ -3,7 +3,6 @@ import {
   RESOURCE_TYPE_LABELS,
   type ResourceSummaryResponse,
 } from "../types";
-import styles from "../resources.module.css";
 
 interface ResourceSummaryCardsProps {
   summary: ResourceSummaryResponse | undefined;
@@ -13,11 +12,11 @@ interface ResourceSummaryCardsProps {
 export function ResourceSummaryCards({ summary, isLoading }: ResourceSummaryCardsProps) {
   if (isLoading || !summary) {
     return (
-      <div className={styles.metricsGrid}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[1, 2, 3].map((i) => (
-          <div key={i} className={styles.metricCard}>
-            <div className={styles.metricHeader}>Loading Metric...</div>
-            <div className={styles.metricValue}>--</div>
+          <div key={i} className="bg-white border border-[#DFE6EF] rounded-2xl p-5 flex flex-col gap-2 shadow-sm animate-pulse">
+            <div className="h-4 w-28 bg-slate-200 rounded"></div>
+            <div className="h-8 w-16 bg-slate-200 rounded"></div>
           </div>
         ))}
       </div>
@@ -25,64 +24,66 @@ export function ResourceSummaryCards({ summary, isLoading }: ResourceSummaryCard
   }
 
   return (
-    <div className={styles.typeCardsSection}>
+    <div className="flex flex-col gap-4">
       {/* Overall fleet totals */}
-      <div className={styles.metricsGrid}>
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-[#DFE6EF] rounded-2xl p-5 flex flex-col gap-2 shadow-sm hover:border-blue-500 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Total Units</span>
-            <span className={styles.metricIcon}>🛡️</span>
+            <span className="text-lg">🛡️</span>
           </div>
-          <div className={styles.metricValue}>{summary.total_units}</div>
-          <div className={styles.metricBreakdown}>
+          <div className="text-3xl font-extrabold text-[#172B45]">{summary.total_units}</div>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
             <span>Active emergency fleet</span>
           </div>
         </div>
 
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+        <div className="bg-white border border-[#DFE6EF] rounded-2xl p-5 flex flex-col gap-2 shadow-sm hover:border-blue-500 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Available Units</span>
-            <span className={styles.metricIcon}>🟢</span>
+            <span className="text-lg">🟢</span>
           </div>
-          <div className={styles.metricValue} style={{ color: "#34d399" }}>
+          <div className="text-3xl font-extrabold text-emerald-600">
             {summary.total_available}
           </div>
-          <div className={styles.metricBreakdown}>
-            <span className={styles.availableText}>Ready for dispatch</span>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-emerald-600 font-semibold">Ready for dispatch</span>
           </div>
         </div>
 
-        <div className={styles.metricCard}>
-          <div className={styles.metricHeader}>
+        <div className="bg-white border border-[#DFE6EF] rounded-2xl p-5 flex flex-col gap-2 shadow-sm hover:border-blue-500 transition-all">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
             <span>Assigned Units</span>
-            <span className={styles.metricIcon}>🟠</span>
+            <span className="text-lg">🟠</span>
           </div>
-          <div className={styles.metricValue} style={{ color: "#f59e0b" }}>
+          <div className="text-3xl font-extrabold text-amber-600">
             {summary.total_assigned}
           </div>
-          <div className={styles.metricBreakdown}>
-            <span className={styles.assignedText}>Currently on mission</span>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-amber-600 font-semibold">Currently on mission</span>
           </div>
         </div>
       </div>
 
       {/* Breakdown per Resource Type */}
-      <h2 className={styles.sectionHeading}>Fleet Readiness by Type</h2>
-      <div className={styles.typeGrid}>
+      <h2 className="text-base font-bold text-[#172B45] mt-2">Fleet Readiness by Type</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {summary.types.map((t) => {
           const label = RESOURCE_TYPE_LABELS[t.type] ?? t.type;
           const icon = RESOURCE_TYPE_ICONS[t.type] ?? "🚑";
           return (
-            <div key={t.type} className={styles.typeCard}>
-              <div className={styles.typeCardTop}>
-                <span className={styles.typeName}>
+            <div key={t.type} className="bg-white border border-[#DFE6EF] rounded-2xl p-4 flex flex-col gap-3 shadow-sm hover:shadow-md transition-all">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-sm text-[#172B45] flex items-center gap-2">
                   <span>{icon}</span> {label}
                 </span>
-                <span className={styles.typeCountBadge}>{t.total} total</span>
+                <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full text-xs font-bold">
+                  {t.total} total
+                </span>
               </div>
-              <div className={styles.typeStatsRow}>
-                <span className={styles.availableText}>Available: {t.available}</span>
-                <span className={styles.assignedText}>Assigned: {t.assigned}</span>
+              <div className="flex justify-between items-center text-xs pt-2 border-t border-slate-100 text-slate-600">
+                <span className="text-emerald-600 font-semibold">Available: {t.available}</span>
+                <span className="text-amber-600 font-semibold">Assigned: {t.assigned}</span>
               </div>
             </div>
           );
@@ -91,3 +92,4 @@ export function ResourceSummaryCards({ summary, isLoading }: ResourceSummaryCard
     </div>
   );
 }
+

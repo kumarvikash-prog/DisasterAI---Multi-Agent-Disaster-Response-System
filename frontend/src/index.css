@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+@theme {
+  --color-app-bg: #f3f6fa;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc;
+  --color-border-subtle: #dfe6ef;
+  --color-text-primary: #172b45;
+  --color-text-secondary: #52647a;
+  --color-text-muted: #718096;
+  --color-brand: #245bd7;
+  --color-brand-hover: #1d4fc0;
+  --color-brand-soft: #eaf1ff;
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1d4ed8;
+  --color-focus-ring: #2563eb;
+}
+
 /* ---- Design Tokens ---- */
 :root {
   --app-bg: #f3f6fa;
@@ -42,4 +63,22 @@ body,
   padding: 0;
   width: 100%;
   min-height: 100dvh;
+  background-color: var(--app-bg);
+  color: var(--text-primary);
 }
+
+@keyframes highlightFade {
+  0% {
+    background-color: rgba(36, 91, 215, 0.15);
+    box-shadow: inset 0 0 12px rgba(36, 91, 215, 0.25);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.animate-highlight-fade {
+  animation: highlightFade 5s ease-out forwards;
+}
+

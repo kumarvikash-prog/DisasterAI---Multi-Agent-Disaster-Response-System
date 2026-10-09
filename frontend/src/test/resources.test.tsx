@@ -119,4 +119,94 @@ describe("Resources components", () => {
 
     expect(screen.getByText("No Response Units Found")).toBeInTheDocument();
   });
+
+  it("ResourceTable displays clickable incident ID link when resource is assigned", () => {
+    const assignedWithIncident: ResourcePublic[] = [
+      {
+        id: "res-3",
+        call_sign: "AMB-03",
+        type: "AMBULANCE",
+        status: "ASSIGNED",
+        home_base_name: "Lakeview General Hospital",
+        home_latitude: 37.78,
+        home_longitude: -122.42,
+        created_at: "2026-10-06T12:00:00Z",
+        updated_at: "2026-10-06T12:00:00Z",
+        assigned_incident_id: "inc-138",
+        assigned_incident_code: "INC-000138",
+      },
+    ];
+
+    render(
+      <ResourceTable
+        resources={assignedWithIncident}
+        isLoading={false}
+        error={null}
+        filters={{}}
+        onFilterChange={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: /view assigned incident inc-000138/i });
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveTextContent("INC-000138");
+    expect(link).toHaveAttribute("href", "/authority/incidents?incident=INC-000138");
+    expect(link).toHaveClass("text-blue-600");
+  });
+
+  it("ResourceTable resolves incident from assignments mapping prop", () => {
+    render(
+      <ResourceTable
+        resources={mockResources}
+        isLoading={false}
+        error={null}
+        filters={{}}
+        onFilterChange={vi.fn()}
+        onRetry={vi.fn()}
+        assignments={{
+          "res-2": { incidentId: "inc-138", incidentCode: "INC-000138" },
+        }}
+      />,
+    );
+
+    // FT-01 (res-2) is ASSIGNED and mapped to INC-000138
+    const link = screen.getByRole("link", { name: /view assigned incident inc-000138/i });
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveTextContent("INC-000138");
+
+    // AMB-01 (res-1) is AVAILABLE, should show dash
+    const dashes = screen.getAllByLabelText("No active incident assignment");
+    expect(dashes.length).toBeGreaterThanOrEqual(1);
+    expect(dashes[0]).toHaveTextContent("—");
+  });
+
+  it("ResourceTable displays em dash for assigned resource if no authoritative assignment exists", () => {
+    render(
+      <ResourceTable
+        resources={[
+          {
+            id: "res-orphaned",
+            call_sign: "RESCUE-01",
+            type: "RESCUE_TEAM",
+            status: "ASSIGNED",
+            home_base_name: "Disaster Center",
+            home_latitude: 37.78,
+            home_longitude: -122.42,
+            created_at: "2026-10-06T12:00:00Z",
+            updated_at: "2026-10-06T12:00:00Z",
+          },
+        ]}
+        isLoading={false}
+        error={null}
+        filters={{}}
+        onFilterChange={vi.fn()}
+        onRetry={vi.fn()}
+        assignments={{}}
+      />,
+    );
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("No active incident assignment")).toHaveTextContent("—");
+  });
 });

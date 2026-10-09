@@ -17,32 +17,22 @@ describe("LoginPage Component", () => {
     });
   });
 
-  it("renders left-side hero branding, logo.png, features, and metrics", () => {
+  it("renders left-side illustration image without SVG animation overlays", () => {
     render(
       <MemoryRouter>
         <LoginPage />
       </MemoryRouter>,
     );
 
-    expect(screen.getAllByText("DisasterAI").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Smarter response. Safer communities.")).toBeInTheDocument();
-    expect(screen.getByText(/From reports to/i)).toBeInTheDocument();
-    expect(screen.getByText("real help.")).toBeInTheDocument();
+    const illustrationImg = screen.getByAltText(
+      "DisasterAI Emergency Response Operations Illustration",
+    );
+    expect(illustrationImg).toBeInTheDocument();
+    expect(illustrationImg).toHaveClass("object-contain");
 
-    const logoImg = screen.getByAltText("DisasterAI Emblem");
-    expect(logoImg).toBeInTheDocument();
-    expect(logoImg).toHaveAttribute("src", "/logo.png");
-
-    expect(screen.getByText("Quick Reporting")).toBeInTheDocument();
-    expect(screen.getByText("AI-Powered Analysis")).toBeInTheDocument();
-    expect(screen.getByText("Coordinated Response")).toBeInTheDocument();
-    expect(screen.getByText("Safer Communities")).toBeInTheDocument();
-
-    expect(screen.getByText("1,200+")).toBeInTheDocument();
-    expect(screen.getByText("People helped")).toBeInTheDocument();
-    expect(screen.getByText("98%")).toBeInTheDocument();
-    expect(screen.getByText("Coordination")).toBeInTheDocument();
-    expect(screen.getByText("Faster")).toBeInTheDocument();
+    // Ensure no SVG overlay exists
+    const svgOverlay = document.querySelector("svg[viewBox='0 0 1058 706']");
+    expect(svgOverlay).not.toBeInTheDocument();
   });
 
   it("renders right-side login card with email, password, and sign in", () => {

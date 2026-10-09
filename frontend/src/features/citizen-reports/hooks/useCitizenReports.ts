@@ -16,16 +16,32 @@ export function useMyReports() {
   return useQuery<ReportResponse[], Error>({
     queryKey: reportQueryKeys.mine(),
     queryFn: () => citizenReportsApi.listMyReports(),
-    staleTime: 10_000,
+    staleTime: 5_000,
+    refetchInterval: (query) => {
+      const reports = query.state.data;
+      if (!reports || reports.length === 0) return 30_000;
+      const hasActive = reports.some(
+        (r) => r.status !== "RESOLVED" && r.status !== "REJECTED"
+      );
+      return hasActive ? 10_000 : 30_000;
+    },
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useReportDetail(reportId: string | undefined) {
+  const queryClient = useQueryClient();
+
   return useQuery<ReportResponse, Error>({
     queryKey: reportId ? reportQueryKeys.detail(reportId) : ["citizen-reports", "detail", "empty"],
-    queryFn: () => {
+    queryFn: async () => {
       if (!reportId) throw new Error("Report ID required");
-      return citizenReportsApi.getReport(reportId);
+      const report = await citizenReportsApi.getReport(reportId);
+      queryClient.setQueryData<ReportResponse[]>(reportQueryKeys.mine(), (prevReports) => {
+        if (!prevReports) return prevReports;
+        return prevReports.map((item) => (item.id === report.id ? report : item));
+      });
+      return report;
     },
     enabled: Boolean(reportId),
     refetchInterval: (query) => {
@@ -37,7 +53,7 @@ export function useReportDetail(reportId: string | undefined) {
       }
       return 20_000;
     },
-    refetchIntervalInBackground: false, // pauses when browser tab/document is hidden
+    refetchIntervalInBackground: false,
   });
 }
 

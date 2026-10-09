@@ -15,6 +15,9 @@ import styles from "../citizen-reports.module.css";
 interface ReportListProps {
   reports: ReportResponse[];
   isLoading: boolean;
+  isError?: boolean;
+  error?: Error | null;
+  onRetry?: () => void;
   onSelectReport: (reportId: string) => void;
   onOpenReportForm: () => void;
 }
@@ -22,6 +25,9 @@ interface ReportListProps {
 export function ReportList({
   reports,
   isLoading,
+  isError = false,
+  error = null,
+  onRetry,
   onSelectReport,
   onOpenReportForm,
 }: ReportListProps) {
@@ -59,11 +65,31 @@ export function ReportList({
       </div>
 
       {isLoading ? (
-        <div className={styles.emptyState}>
-          <p className={styles.emptyText}>Loading your reports...</p>
+        <div className={styles.loadingContainer}>
+          <div className={styles.loadingSpinner} />
+          <p className={styles.loadingText}>Loading your emergency reports…</p>
+        </div>
+      ) : isError ? (
+        <div className={styles.errorStateCard} role="alert">
+          <span style={{ fontSize: "1.75rem" }} aria-hidden="true">
+            ⚠️
+          </span>
+          <h3 className={styles.errorStateTitle}>Unable to load reports</h3>
+          <p className={styles.errorStateDesc}>
+            {error?.message ||
+              "We encountered an issue fetching your emergency reports. Please check your connection and try again."}
+          </p>
+          {onRetry && (
+            <button type="button" className={styles.retryBtn} onClick={onRetry}>
+              Try Again
+            </button>
+          )}
         </div>
       ) : reports.length === 0 ? (
         <div className={styles.emptyState}>
+          <span style={{ fontSize: "2rem" }} aria-hidden="true">
+            📋
+          </span>
           <p className={styles.emptyTitle}>No Emergency Reports</p>
           <p className={styles.emptyText}>
             You haven't reported any emergencies yet. In case of an urgent incident or disaster, click below to submit a report.

@@ -49,7 +49,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === "loading") return <LoadingScreen />;
   if (status === "unauthenticated") {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    const fromPath = location.pathname + location.search;
+    return <Navigate to="/login" state={{ from: fromPath }} replace />;
   }
   return <>{children}</>;
 }
@@ -60,7 +61,8 @@ export function RequireCitizen({ children }: { children: ReactNode }) {
 
   if (status === "loading") return <LoadingScreen />;
   if (status === "unauthenticated") {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    const fromPath = location.pathname + location.search;
+    return <Navigate to="/login" state={{ from: fromPath }} replace />;
   }
   if (user?.role === "AUTHORITY") {
     return <Navigate to="/authority" replace />;
@@ -74,7 +76,8 @@ export function RequireAuthority({ children }: { children: ReactNode }) {
 
   if (status === "loading") return <LoadingScreen />;
   if (status === "unauthenticated") {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    const fromPath = location.pathname + location.search;
+    return <Navigate to="/login" state={{ from: fromPath }} replace />;
   }
   if (user?.role === "CITIZEN") {
     return <Navigate to="/citizen" replace />;

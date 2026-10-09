@@ -34,12 +34,12 @@ export function AuthorityDashboard() {
   useEffect(() => {
     void fetchData();
 
-    // 30s polling, pausing when tab is backgrounded
+    // 8s polling to match Master Implementation Plan, pausing when tab is backgrounded
     const intervalId = window.setInterval(() => {
       if (!document.hidden) {
         void fetchData();
       }
-    }, 30000);
+    }, 8000);
 
     const handleVisibilityChange = () => {
       if (!document.hidden) {

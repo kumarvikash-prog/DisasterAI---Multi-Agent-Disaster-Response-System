@@ -37,12 +37,14 @@ export function LoginPage() {
   /* Redirect if already logged in */
   useEffect(() => {
     if (status === "authenticated" && user) {
+      const searchRedirect = new URLSearchParams(location.search).get("redirect");
       const target =
         (location.state as { from?: string } | null)?.from ??
+        searchRedirect ??
         (user.role === "AUTHORITY" ? "/authority" : "/citizen");
       navigate(target, { replace: true });
     }
-  }, [status, user, navigate, location.state]);
+  }, [status, user, navigate, location.state, location.search]);
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);

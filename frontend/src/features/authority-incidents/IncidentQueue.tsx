@@ -511,6 +511,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
           <span className={styles.searchIcon}>🔍</span>
           <input
             type="text"
+            aria-label="Search incidents by code, hazard, or location"
             className={styles.searchInput}
             placeholder="Search code, hazard, location..."
             value={searchQuery}

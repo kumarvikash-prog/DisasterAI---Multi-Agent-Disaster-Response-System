@@ -56,6 +56,18 @@ function refresh(): Promise<void> {
   return _refreshPromise;
 }
 
+let _activeWakingRequests = 0;
+
+function notifyServerWaking(isWaking: boolean) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("server:connection-state", {
+        detail: { status: isWaking ? "waking" : "ready" },
+      }),
+    );
+  }
+}
+
 async function request<T>(
   method: HttpMethod,
   path: string,
@@ -73,41 +85,77 @@ async function request<T>(
     headers["X-Requested-With"] = "fetch";
   }
 
-  const response = await fetch(`${BASE}${path}`, {
-    method,
-    credentials: "same-origin",
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let triggeredWake = false;
+  const wakeTimer = setTimeout(() => {
+    triggeredWake = true;
+    _activeWakingRequests += 1;
+    notifyServerWaking(true);
+  }, 3500);
 
-  /* Single-flight refresh on 401 — skip on /auth/* paths to avoid loops */
-  if (response.status === 401 && !_isRetry && !path.startsWith("/auth/")) {
-    try {
-      await refresh();
+  try {
+    const response = await fetch(`${BASE}${path}`, {
+      method,
+      credentials: "same-origin",
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+
+    /* Cold start: cloud instance still booting returns 502/503/504 gateway statuses */
+    if (
+      (response.status === 502 || response.status === 503 || response.status === 504) &&
+      !_isRetry
+    ) {
+      notifyServerWaking(true);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       return request<T>(method, path, body, extraHeaders, true);
-    } catch {
-      /* refresh failed — fall through to throw the original 401 */
+    }
+
+    /* Single-flight refresh on 401 — skip on /auth/* paths to avoid loops */
+    if (response.status === 401 && !_isRetry && !path.startsWith("/auth/")) {
+      try {
+        await refresh();
+        return await request<T>(method, path, body, extraHeaders, true);
+      } catch {
+        /* Refresh failed — dispatch event so auth state redirects to login */
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("auth:session-expired", {
+              detail: {
+                path: window.location.pathname + window.location.search,
+              },
+            }),
+          );
+        }
+      }
+    }
+
+    if (!response.ok) {
+      const json = await response.json().catch(() => ({
+        error: {
+          code: "UNKNOWN_ERROR",
+          message: `HTTP ${response.status}`,
+          details: {},
+          request_id: response.headers.get("x-request-id") ?? "",
+        },
+      }));
+      throw new ApiRequestError(response.status, (json as { error: ApiError }).error);
+    }
+
+    /* 204 No Content — return undefined cast as T */
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(wakeTimer);
+    if (triggeredWake) {
+      _activeWakingRequests = Math.max(0, _activeWakingRequests - 1);
+      if (_activeWakingRequests === 0) {
+        notifyServerWaking(false);
+      }
     }
   }
-
-  if (!response.ok) {
-    const json = await response.json().catch(() => ({
-      error: {
-        code: "UNKNOWN_ERROR",
-        message: `HTTP ${response.status}`,
-        details: {},
-        request_id: response.headers.get("x-request-id") ?? "",
-      },
-    }));
-    throw new ApiRequestError(response.status, (json as { error: ApiError }).error);
-  }
-
-  /* 204 No Content — return undefined cast as T */
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json() as Promise<T>;
 }
 
 export const apiClient = {

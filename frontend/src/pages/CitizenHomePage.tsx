@@ -28,7 +28,13 @@ export function CitizenHomePage() {
   const [view, setView] = useState<CitizenView>("list");
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
 
-  const { data: reports = [], isLoading } = useMyReports();
+  const {
+    data: reports = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useMyReports();
 
   const handleLogout = async () => {
     await logout();
@@ -96,6 +102,9 @@ export function CitizenHomePage() {
           <ReportList
             reports={reports}
             isLoading={isLoading}
+            isError={isError}
+            error={error}
+            onRetry={() => void refetch()}
             onSelectReport={handleSelectReport}
             onOpenReportForm={handleOpenForm}
           />

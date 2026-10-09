@@ -81,6 +81,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     revalidate();
   }, [revalidate]);
 
+  /* Listen for session expiry triggered by API client refresh failure during background operations */
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setStatus("unauthenticated");
+    };
+    window.addEventListener("auth:session-expired", handleSessionExpired);
+    return () => window.removeEventListener("auth:session-expired", handleSessionExpired);
+  }, []);
+
   return (
     <AuthContext.Provider value={{ user, status, revalidate, logout }}>
       {children}

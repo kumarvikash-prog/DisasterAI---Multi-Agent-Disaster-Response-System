@@ -32,8 +32,55 @@ function formatCitizenResource(type: string, count: number): string {
   }
 }
 
-export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
+function getStatusGuidance(status: string): {
+  icon: string;
+  message: string;
+  submessage?: string;
+  className: string;
+} {
+  switch (status) {
+    case "Under Review":
+      return {
+        icon: "⏳",
+        message: "Your report is under review by emergency response authorities.",
+        submessage:
+          "Coordinators are assessing the situation to dispatch appropriate emergency teams. Please remain in a safe location.",
+        className: styles.statusExplanationUnderReview,
+      };
+    case "Dispatched":
+      return {
+        icon: "🚒",
+        message: "Emergency response units have been dispatched to your location.",
+        submessage:
+          "Units are en route or on-scene. Follow safety guidance from first responders upon arrival.",
+        className: styles.statusExplanationDispatched,
+      };
+    case "Resolved":
+      return {
+        icon: "✅",
+        message: "This incident has been marked as resolved.",
+        submessage:
+          "Response operations for this incident have concluded and the situation has stabilized.",
+        className: styles.statusExplanationResolved,
+      };
+    case "Not Confirmed":
+      return {
+        icon: "ℹ️",
+        message: "This report was reviewed and marked as not confirmed.",
+        submessage:
+          "Authorities reviewed the submission and determined no active emergency response was required.",
+        className: styles.statusExplanationNotConfirmed,
+      };
+    default:
+      return {
+        icon: "ℹ️",
+        message: "Your emergency report has been received and is being processed.",
+        className: styles.statusExplanationUnderReview,
+      };
+  }
+}
 
+export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
   const { data: report, isLoading, error } = useReportDetail(reportId);
 
   const getStatusClass = (status: string) => {
@@ -54,8 +101,9 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
   if (isLoading) {
     return (
       <div className={styles.container}>
-        <div className={styles.emptyState}>
-          <p className={styles.emptyText}>Loading report details...</p>
+        <div className={styles.loadingContainer}>
+          <div className={styles.loadingSpinner} />
+          <p className={styles.loadingText}>Loading report details…</p>
         </div>
       </div>
     );
@@ -64,7 +112,7 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
   if (error || !report) {
     return (
       <div className={styles.container}>
-        <div className={styles.bannerError}>
+        <div className={styles.bannerError} role="alert">
           {error?.message || "Report could not be found or you do not have permission to view it."}
         </div>
         <button className={styles.cancelBtn} onClick={onBack}>
@@ -75,6 +123,7 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
   }
 
   const isTerminal = report.status === "RESOLVED" || report.status === "REJECTED";
+  const guidance = getStatusGuidance(report.citizen_status);
 
   return (
     <div className={styles.container}>
@@ -98,6 +147,21 @@ export function ReportDetail({ reportId, onBack }: ReportDetailProps) {
           >
             Submitted {formatReportTimestamp(report.created_at)}
           </span>
+        </div>
+
+        {/* Friendly plain-English status guidance */}
+        <div className={`${styles.statusExplanation} ${guidance.className}`} role="status">
+          <span className={styles.statusIcon} aria-hidden="true">
+            {guidance.icon}
+          </span>
+          <div>
+            <strong>{guidance.message}</strong>
+            {guidance.submessage && (
+              <p style={{ margin: "0.25rem 0 0 0", fontSize: "0.8125rem", opacity: 0.9 }}>
+                {guidance.submessage}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Emergency Description rendered strictly as plain text */}

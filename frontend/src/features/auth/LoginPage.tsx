@@ -11,7 +11,6 @@ import {
   EyeOffIcon,
   LockIcon,
   MailIcon,
-  ShieldPlusIcon,
 } from "../../shared/components/icons";
 import { useAuthContext } from "./AuthContext";
 import { loginSchema, type LoginFormValues } from "./schemas";
@@ -105,9 +104,11 @@ export function LoginPage() {
         {/* Elevated Form Card */}
         <div className="w-full max-w-md mx-auto my-auto bg-white rounded-3xl p-6 sm:p-9 shadow-xl shadow-slate-200/70 border border-slate-200/80">
           <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/30">
-              <ShieldPlusIcon size={20} />
-            </div>
+            <img
+              src="/favicon.png"
+              alt="DisasterAI Logo"
+              className="w-9 h-9 object-contain shrink-0"
+            />
             <span className="font-bold text-lg tracking-tight text-slate-900">DisasterAI</span>
           </div>
 

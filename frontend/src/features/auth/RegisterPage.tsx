@@ -10,7 +10,6 @@ import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../../shared/api/auth";
 import { ApiRequestError } from "../../shared/api/client";
-import { ShieldPlusIcon } from "../../shared/components/icons";
 import { useAuthContext } from "./AuthContext";
 import { registerSchema, type RegisterFormValues } from "./schemas";
 
@@ -78,9 +77,11 @@ export function RegisterPage() {
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-[#DFE6EF] p-6 sm:p-8">
         {/* Brand Header */}
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/25">
-            <ShieldPlusIcon size={22} />
-          </div>
+          <img
+            src="/favicon.png"
+            alt="DisasterAI Logo"
+            className="w-10 h-10 object-contain shrink-0"
+          />
           <div>
             <span className="font-extrabold text-lg tracking-tight text-[#172B45] block">
               DisasterAI

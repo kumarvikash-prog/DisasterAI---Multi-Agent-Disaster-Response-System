@@ -8,6 +8,7 @@ import {
 } from "../resources/types";
 import { approveIncident, getAuthorityIncidents, getIncidentStats } from "./api";
 import type { AuthorityIncident, IncidentStats } from "./types";
+import { LiveIncidentMap } from "./LiveIncidentMap";
 import { formatResourceName, getHazardInfo } from "./utils";
 import {
   AlertTriangleIcon,
@@ -37,6 +38,9 @@ export function AuthorityDashboard() {
   const [stats, setStats] = useState<IncidentStats | null>(null);
   const [resourceSummary, setResourceSummary] = useState<ResourceSummaryResponse | null>(null);
   const [pendingIncidents, setPendingIncidents] = useState<AuthorityIncident[]>([]);
+  const [mapIncidents, setMapIncidents] = useState<AuthorityIncident[]>([]);
+  const [selectedMapIncidentId, setSelectedMapIncidentId] = useState<string | null>(null);
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -44,14 +48,16 @@ export function AuthorityDashboard() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [statsData, resSummary, pendingData] = await Promise.all([
+      const [statsData, resSummary, pendingData, allIncidentsData] = await Promise.all([
         getIncidentStats(),
         resourcesApi.summary(),
         getAuthorityIncidents({ status: "PENDING_REVIEW", limit: 3 }).catch(() => [] as AuthorityIncident[]),
+        getAuthorityIncidents({ limit: 50 }).catch(() => [] as AuthorityIncident[]),
       ]);
       setStats(statsData);
       setResourceSummary(resSummary);
       setPendingIncidents(pendingData);
+      setMapIncidents(allIncidentsData);
       setError("");
     } catch {
       setError("Unable to refresh dashboard metrics.");
@@ -242,36 +248,15 @@ export function AuthorityDashboard() {
               </span>
             </div>
 
-            {/* Schematic Map Representation */}
-            <div className="h-64 sm:h-72 rounded-xl bg-slate-100 border border-slate-200 relative overflow-hidden p-4 flex flex-col justify-between">
-              {/* Map Zones */}
-              <div className="flex justify-between items-start">
-                <span className="text-[11px] font-bold bg-white/95 px-2.5 py-1 rounded-md text-slate-700 shadow-sm border border-slate-200">
-                  North Zone
-                </span>
-                <span className="text-[11px] font-bold bg-white/95 px-2.5 py-1 rounded-md text-slate-700 shadow-sm border border-slate-200">
-                  East Bypass
-                </span>
-              </div>
-
-              {/* Sample Map Marker Bubble */}
-              <div className="self-center bg-white/95 rounded-xl border border-red-300 p-2.5 shadow-md flex items-center gap-2 max-w-xs">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-                <div>
-                  <div className="text-xs font-bold text-[#172B45]">Building Collapse</div>
-                  <div className="text-[10px] text-red-600 font-medium">INC-1042 · Awaiting approval</div>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-end">
-                <span className="text-[11px] font-bold bg-white/95 px-2.5 py-1 rounded-md text-slate-700 shadow-sm border border-slate-200">
-                  Central District
-                </span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  Illustrative map · not geographic data
-                </span>
-              </div>
-            </div>
+            {/* Real Interactive Leaflet Incident Map */}
+            <LiveIncidentMap
+              incidents={mapIncidents.length > 0 ? mapIncidents : pendingIncidents}
+              selectedIncidentId={selectedMapIncidentId}
+              onSelectIncident={(inc) => setSelectedMapIncidentId(inc.id)}
+              className={isMapExpanded ? "h-[450px]" : "h-64 sm:h-72"}
+              isExpanded={isMapExpanded}
+              onToggleExpand={() => setIsMapExpanded((prev) => !prev)}
+            />
 
             {/* Map Status Chips */}
             <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100">
@@ -289,9 +274,13 @@ export function AuthorityDashboard() {
                   • Resolved
                 </span>
               </div>
-              <span className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
-                Open full map ↗
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsMapExpanded((prev) => !prev)}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer bg-transparent border-0 p-0"
+              >
+                {isMapExpanded ? "Standard view ↙" : "Open full map ↗"}
+              </button>
             </div>
           </div>
         </div>

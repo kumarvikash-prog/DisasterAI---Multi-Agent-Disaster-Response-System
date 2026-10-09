@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DisasterAI authority console (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<!-- Leaflet CSS for real interactive geographic map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+/* ============================================================
+   Design tokens
+   Triage colours are reserved for priority only. Action colour (--go) is never a priority colour.
+   ============================================================ */
+:root{
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-cond:"Barlow Condensed","Arial Narrow",Barlow,system-ui,sans-serif;
+  --r-s:6px; --r-m:10px;
+}
+[data-theme="dark"]{
+  --bg:#0a1519; --rail:#071014; --panel:#101f26; --raise:#162b34; --line:#24404b; --line2:#325564;
+  --ink:#e7f0ee; --ink2:#9db5b7; --ink3:#6f8a8f;
+  --go:#35d3c0; --go-ink:#03201c;
+  --crit:#ff5547; --high:#ff9f2e; --med:#f0cf4d; --low:#58c07d;
+  --map-bg:#0c1a20; --map-water:#123846; --map-road:#21424f; --map-grid:#10242c;
+  --shadow:0 12px 40px rgba(0,0,0,.45);
+}
+[data-theme="light"]{
+  --bg:#e6ece9; --rail:#f0f4f2; --panel:#f7faf8; --raise:#ebf1ee; --line:#cad7d2; --line2:#b1c3bc;
+  --ink:#0d2229; --ink2:#46626b; --ink3:#6b878f;
+  --go:#0b7f75; --go-ink:#ffffff;
+  --crit:#d12a1c; --high:#c25f00; --med:#8a6c00; --low:#2b8a55;
+  --map-bg:#dde7e3; --map-water:#b9d3dc; --map-road:#fbfdfc; --map-grid:#d3dfda;
+  --shadow:0 12px 40px rgba(13,34,41,.18);
+}
+[data-l="CRITICAL"]{--c:var(--crit)} [data-l="HIGH"]{--c:var(--high)}
+[data-l="MEDIUM"]{--c:var(--med)} [data-l="LOW"]{--c:var(--low)}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.sm{width:15px;height:15px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- App frame ---------- */
+.app{display:grid;height:100vh;grid-template-columns:78px minmax(0,1fr);grid-template-rows:54px minmax(0,1fr);grid-template-areas:"rail top" "rail main"}
+.rail{grid-area:rail;background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 0 12px;gap:4px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--go);color:var(--go-ink);display:grid;place-items:center;margin-bottom:10px}
+.logo .ic{width:24px;height:24px;stroke-width:2.2}
+.rail-btn{position:relative;width:64px;padding:8px 0 6px;border:0;background:none;border-radius:var(--r-m);display:grid;justify-items:center;gap:3px;color:var(--ink2);font-size:12.5px;font-weight:500}
+.rail-btn:hover{background:var(--raise);color:var(--ink)}
+.rail-btn[aria-current="page"]{background:var(--raise);color:var(--ink);box-shadow:inset 3px 0 0 var(--go)}
+.rail-btn .n{position:absolute;top:1px;right:7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--crit);color:#fff;font:600 11px/18px var(--f-body);text-align:center}
+.rail .sp{flex:1}
+.top{grid-area:top;display:flex;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+.top h1{font:600 22px/1 var(--f-cond);letter-spacing:.2px}
+.sp{flex:1}
+.live{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:13.5px;white-space:nowrap}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--low);box-shadow:0 0 0 3px color-mix(in srgb,var(--low) 25%,transparent)}
+.clock{font:600 21px/1 var(--f-cond);font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.chip-demo{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+.user{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.main{grid-area:main;min-height:0;min-width:0;position:relative}
+.view[hidden]{display:none}
+
+/* ---------- Shared bits ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line2);background:var(--raise);padding:9px 14px;border-radius:var(--r-s);font-weight:600;line-height:1.1}
+.btn:hover{border-color:var(--ink3)}
+.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.danger{background:none;color:var(--crit);border-color:color-mix(in srgb,var(--crit) 55%,transparent)}
+.btn.ghost{background:none}
+.btn.sm{padding:6px 10px;font-size:13.5px}
+.iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:var(--r-s);border:1px solid var(--line2);background:none;color:var(--ink2)}
+.iconbtn:hover{color:var(--ink);border-color:var(--ink3)}
+.prio{--c:var(--ink3);display:inline-flex;align-items:baseline;gap:6px;padding:2px 9px;border-radius:999px;font-weight:600;font-size:13.5px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);white-space:nowrap}
+.prio b{font:700 16px/1 var(--f-cond);font-variant-numeric:tabular-nums}
+.prio.none{font-weight:500;border-style:dashed;background:none}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;color:var(--ink2)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.pill[data-k="act"]{color:var(--ink)} .pill[data-k="act"] i{background:var(--go);box-shadow:0 0 0 3px color-mix(in srgb,var(--go) 28%,transparent)}
+.pill[data-k="ai"] i{background:var(--high);animation:blink 1.2s ease-in-out infinite}
+.pill[data-k="warn"]{color:var(--high)} .pill[data-k="warn"] i{background:var(--high)}
+.pill[data-k="go"]{color:var(--go)} .pill[data-k="go"] i{background:var(--go)}
+@keyframes blink{50%{opacity:.25}}
+.muted{color:var(--ink2)} .faint{color:var(--ink3)}
+.late{color:var(--crit);font-weight:600}
+
+/* ---------- Incidents board ---------- */
+.board{display:grid;height:100%;grid-template-columns:372px minmax(0,1fr) 472px;grid-template-rows:auto minmax(0,1fr)}
+.strip{grid-column:1/-1;display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto}
+.stat{position:relative;display:flex;align-items:baseline;gap:10px;padding:11px 22px 13px;border:0;border-right:1px solid var(--line);background:none;text-align:left;white-space:nowrap}
+.stat b{font:700 32px/1 var(--f-cond);font-variant-numeric:tabular-nums}
+.stat span{color:var(--ink2);font-size:14px}
+.stat::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c,transparent)}
+.stat:hover{background:var(--raise)}
+.stat[aria-pressed="true"]{background:var(--raise)}
+.strip .sp{flex:1;min-width:8px}
+.strip .tail{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--ink2);font-size:13.5px;white-space:nowrap}
+
+.queue{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.q-head{padding:12px 14px 10px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:var(--r-s);padding:0 10px;background:var(--bg)}
+.search input{flex:1;min-width:0;border:0;background:none;padding:8px 0;outline:none}
+.search:focus-within{border-color:var(--go)}
+.tabs{display:flex;gap:2px;background:var(--bg);border-radius:var(--r-s);padding:3px}
+.tabs button{flex:1;border:0;background:none;border-radius:4px;padding:5px 4px;font-size:13.5px;font-weight:500;color:var(--ink2);white-space:nowrap}
+.tabs button span{font-variant-numeric:tabular-nums;color:var(--ink3);margin-left:4px}
+.tabs button[aria-pressed="true"]{background:var(--raise);color:var(--ink);box-shadow:0 0 0 1px var(--line2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.fchip{--c:var(--ink3);display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:none;border-radius:999px;padding:2px 10px;font-size:13px;color:var(--ink2)}
+.fchip::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.fchip[aria-pressed="true"]{color:var(--ink);background:var(--raise);border-color:var(--c)}
+.q-list{overflow:auto;flex:1;min-height:0}
+.q-group{position:sticky;top:0;z-index:2;background:var(--panel);padding:8px 14px 6px;font-size:13px;color:var(--ink2);border-bottom:1px solid var(--line);display:flex;gap:8px}
+.q-group b{font-weight:600;color:var(--ink)}
+.inc{--c:var(--line2);position:relative;display:grid;gap:3px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 14px 11px 20px}
+.inc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.inc:hover{background:color-mix(in srgb,var(--raise) 60%,transparent)}
+.inc[aria-selected="true"]{background:var(--raise);box-shadow:inset 0 0 0 1px var(--go)}
+.inc.closed{opacity:.72}
+.inc .r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.inc .code{font:700 19px/1 var(--f-cond);letter-spacing:.3px}
+.inc .r2{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px}
+.inc .r2 span{display:inline-flex;align-items:center;gap:5px}
+.inc .loc{color:var(--ink2);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.inc .r4{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--ink2)}
+.inc.fresh{animation:fresh 2.4s ease-out 1}
+@keyframes fresh{from{background:color-mix(in srgb,var(--go) 28%,transparent)}to{background:none}}
+.empty{padding:34px 22px;text-align:center;color:var(--ink2);display:grid;gap:12px;justify-items:center}
+
+/* ---------- Map with Leaflet ---------- */
+.mapcol{position:relative;min-width:0;min-height:0;background:var(--map-bg);overflow:hidden}
+.mapcol .map-container{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+
+/* Dark mode tile styling filter */
+[data-theme="dark"] .mapcol .leaflet-tile-pane {
+  filter: brightness(0.68) invert(1) contrast(2.8) hue-rotate(200deg) saturate(0.35);
+}
+[data-theme="dark"] .mapcol .leaflet-container {
+  background: #091317;
+}
+
+/* Map overlays */
+.map-layers,.map-legend,.map-foot,.map-err-notice{position:absolute;z-index:1000;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:var(--r-s);font-size:13px;color:var(--ink2);box-shadow:0 4px 16px rgba(0,0,0,0.2)}
+.map-layers{top:12px;right:12px;display:flex;flex-direction:column;padding:4px}
+.map-layers label{display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;color:var(--ink)}
+.map-layers input{accent-color:var(--go)}
+.map-legend{left:12px;bottom:12px;padding:8px 12px;display:grid;gap:5px}
+.map-legend div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--c)}
+.map-legend i.u{border-radius:3px;background:var(--ink2)}
+.map-foot{right:12px;bottom:12px;padding:6px 10px;pointer-events:none}
+.map-err-notice{top:12px;left:12px;padding:6px 12px;background:color-mix(in srgb,var(--crit) 15%,var(--panel));border-color:var(--crit);color:var(--crit);font-weight:500;display:flex;align-items:center;gap:8px}
+
+/* Custom Leaflet Marker Styling */
+.leaflet-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Incident Marker */
+.mk-inc {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+.mk-inc .dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c, var(--ink3));
+  border: 2.5px solid var(--panel);
+  color: #10181b;
+  font: 700 11px/19px var(--f-cond);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+  transition: transform 0.15s ease;
+}
+.mk-inc .ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 3px solid var(--go);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.mk-inc.sel .ring {
+  opacity: 1;
+}
+.mk-inc.sel .dot {
+  border-color: #ffffff;
+  transform: scale(1.15);
+  box-shadow: 0 0 12px var(--go);
+}
+.mk-inc.closed {
+  opacity: 0.55;
+}
+.mk-inc .pulse {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0.55;
+  animation: ping 1.8s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes ping{from{transform:scale(1);opacity:.6}to{transform:scale(2.4);opacity:0}}
+
+/* Unit Marker */
+.mk-unit {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mk-unit .box {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink2);
+  color: var(--ink);
+  font: 700 11px/19px var(--f-cond);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  transition: all 0.15s ease;
+}
+.mk-unit.busy {
+  opacity: 0.38;
+}
+.mk-unit.plan .box {
+  border-color: var(--go);
+  border-width: 2.5px;
+  background: color-mix(in srgb,var(--go) 22%,var(--panel));
+  color: var(--go);
+  transform: scale(1.15);
+  box-shadow: 0 0 10px var(--go);
+}
+
+/* Hospital Marker */
+.mk-hosp {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mk-hosp .circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1.5px solid var(--ink2);
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  transition: all 0.15s ease;
+}
+.mk-hosp .circle svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+.mk-hosp.plan .circle {
+  border-color: var(--go);
+  border-width: 2.5px;
+  color: var(--go);
+  transform: scale(1.18);
+  box-shadow: 0 0 12px var(--go);
+}
+
+/* Custom Tooltip Styling */
+.leaflet-tooltip.map-tt {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-s);
+  padding: 4px 8px;
+  font-family: var(--f-body);
+  font-size: 12.5px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.leaflet-tooltip-top.map-tt::before {
+  border-top-color: var(--line2);
+}
+
+/* Leaflet attribution position adjustment */
+.leaflet-control-attribution {
+  background: color-mix(in srgb,var(--panel) 88%,transparent) !important;
+  color: var(--ink3) !important;
+  font-size: 11px !important;
+  margin-right: 215px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--ink2) !important;
+}
+
+/* ---------- Incident panel ---------- */
+.panel{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+.p-head{padding:14px 18px 12px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.p-title{display:flex;align-items:center;gap:12px}
+.p-title h2{font:700 30px/1 var(--f-cond);letter-spacing:.3px}
+.p-sub{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--ink2)}
+.p-loc{display:flex;align-items:center;gap:6px;font-size:15px}
+.p-loc small{color:var(--ink3);font-size:13px;font-variant-numeric:tabular-nums}
+.back{display:none}
+.p-body{overflow:auto;flex:1;min-height:0;padding:4px 18px 18px}
+.sec{padding:16px 0 4px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec>h3{font:600 19px/1.2 var(--f-cond);letter-spacing:.2px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.sec>h3 .tag{font:500 12.5px var(--f-body);letter-spacing:0;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:1px 9px}
+.sec>h3 .right{margin-left:auto;font:500 13px var(--f-body);color:var(--ink3)}
+.quote{border-left:3px solid var(--line2);padding:2px 0 2px 12px;color:var(--ink);font-size:15.5px;margin-bottom:8px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink2);font-size:14px;margin-bottom:12px}
+.meta span{display:inline-flex;gap:6px;align-items:center}
+.callout{display:flex;gap:10px;padding:10px 12px;border-radius:var(--r-s);border:1px solid color-mix(in srgb,var(--c,var(--high)) 50%,transparent);background:color-mix(in srgb,var(--c,var(--high)) 11%,transparent);font-size:14.5px;margin-bottom:12px}
+.callout .btn{margin-top:8px}
+.callout.info{--c:var(--go)}
+.callout.bad{--c:var(--crit)}
+.field{display:grid;gap:7px;margin-bottom:14px}
+.field>label,.field>.lab{font-weight:600;font-size:14.5px}
+.field .hint{font-weight:400;color:var(--ink3);font-size:13.5px;margin-left:6px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opt{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:none;border-radius:999px;padding:5px 11px;font-size:14px;color:var(--ink2)}
+.opt:hover{color:var(--ink);border-color:var(--ink3)}
+.opt[aria-pressed="true"],.opt[aria-checked="true"]{background:color-mix(in srgb,var(--go) 16%,transparent);border-color:var(--go);color:var(--ink)}
+.opt:disabled{opacity:.6;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-s);overflow:hidden}
+.seg button{border:0;background:none;padding:6px 14px;font-size:14px;color:var(--ink2);border-right:1px solid var(--line2)}
+.seg button:last-child{border-right:0}
+.seg button[aria-checked="true"]{background:var(--go);color:var(--go-ink);font-weight:600}
+.seg button:disabled{cursor:default}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--bg)}
+.stepper button{width:34px;height:34px;border:0;background:none;font-size:20px;line-height:1;color:var(--ink2)}
+.stepper button:hover:not(:disabled){color:var(--ink);background:var(--raise)}
+.stepper button:disabled{opacity:.35;cursor:not-allowed}
+.stepper input{width:60px;text-align:center;border:0;border-left:1px solid var(--line2);border-right:1px solid var(--line2);height:34px;background:none;font:700 18px var(--f-cond);font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{appearance:none;margin:0}
+.stepper.sm button,.stepper.sm input{height:30px}
+.stepper.sm button{width:30px}
+.stepper.sm input{width:44px}
+.inline{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.check{display:inline-flex;gap:8px;align-items:center;color:var(--ink2);font-size:14px}
+.check input{accent-color:var(--go);width:16px;height:16px}
+.prio-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+details.override{margin-top:10px}
+details.override summary{cursor:pointer;color:var(--go);font-weight:500;font-size:14px;width:fit-content}
+.override .grid{display:grid;gap:8px;margin-top:10px}
+.override select,.override input,.dlg textarea{width:100%;border:1px solid var(--line2);background:var(--bg);border-radius:var(--r-s);padding:8px 10px}
+.override select:focus,.override input:focus,.dlg textarea:focus{border-color:var(--go);outline:none}
+.hint{font-size:13.5px;color:var(--ink3)}
+.err{color:var(--crit);font-size:13.5px}
+
+/* plan = the memorable part: requested slots filled with real units */
+.plan-sum{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.plan-sum b{font:700 26px/1 var(--f-cond)}
+.trow{display:grid;grid-template-columns:128px auto;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px dashed var(--line)}
+.trow:first-of-type{border-top:0}
+.t-label{display:flex;align-items:center;gap:8px;font-weight:500}
+.slots{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.slot{display:inline-flex;align-items:baseline;gap:7px;padding:4px 10px;border:1px solid var(--line2);border-radius:999px;background:var(--raise);font-size:13.5px;color:var(--ink2)}
+.slot b{font:700 16px/1 var(--f-cond);letter-spacing:.3px;color:var(--ink)}
+.slot .eta{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.slot .dup{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--high);color:#1b1100;font:700 11px/1 var(--f-body);align-self:center}
+.slot.short{border:1px dashed var(--crit);color:var(--crit);background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--crit) 14%,transparent) 6px 12px);font-weight:600}
+.slot.released{opacity:.65}
+.hosp-box{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg)}
+.hosp-box .n{display:flex;gap:8px;align-items:center;font-weight:600}
+.hosp-box .m{color:var(--ink2);font-size:14px;margin-top:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--go)} .bar .b{background:var(--high)} .bar .c{background:var(--low)}
+.rationale{margin-top:12px;color:var(--ink2);font-size:14px}
+.tl{list-style:none;margin:0;padding:0 0 0 4px;display:grid;gap:10px}
+.tl li{position:relative;padding-left:20px;font-size:14px}
+.tl li::before{content:"";position:absolute;left:2px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--line2)}
+.tl li::after{content:"";position:absolute;left:5px;top:16px;bottom:-12px;width:2px;background:var(--line)}
+.tl li:last-child::after{display:none}
+.tl time{display:block;color:var(--ink3);font-size:13px}
+.p-foot{padding:12px 18px 14px;border-top:1px solid var(--line);background:var(--panel);display:grid;gap:8px}
+.p-foot .row{display:flex;gap:10px}
+.p-foot .row .primary{flex:1}
+.p-foot .note{font-size:13.5px;color:var(--ink3);display:flex;justify-content:space-between;gap:10px}
+.skel{height:14px;border-radius:4px;background:linear-gradient(90deg,var(--raise),var(--line),var(--raise));background-size:200% 100%;animation:sk 1.4s linear infinite;margin-bottom:10px}
+@keyframes sk{to{background-position:-200% 0}}
+.p-empty{margin:auto;padding:30px;text-align:center;color:var(--ink2);display:grid;gap:10px;justify-items:center}
+
+/* ---------- Resources and hospitals pages ---------- */
+.page{height:100%;overflow:auto;padding:22px 26px 40px}
+.page-in{max-width:1180px;margin:0 auto;display:grid;gap:22px}
+.page h2{font:700 30px/1 var(--f-cond);letter-spacing:.3px}
+.page .lead{color:var(--ink2);margin-top:6px;max-width:68ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);padding:14px 16px;display:grid;gap:8px}
+.card h3{font:600 18px var(--f-cond);display:flex;gap:8px;align-items:center}
+.card .big{font:700 34px/1 var(--f-cond);font-variant-numeric:tabular-nums}
+.card .big small{font:500 15px var(--f-body);color:var(--ink2);margin-left:6px}
+.table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:600;color:var(--ink2);padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td .cs{font:700 17px var(--f-cond);letter-spacing:.3px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toolbar select{border:1px solid var(--line2);background:var(--panel);border-radius:var(--r-s);padding:7px 10px}
+a.lnk,button.lnk{color:var(--go);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.hcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);padding:16px;display:grid;gap:12px}
+.hcard h3{font:600 20px var(--f-cond);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.hcard .metric{display:grid;gap:5px}
+.hcard .metric .t{display:flex;justify-content:space-between;font-size:14.5px}
+.hcard .metric .t b{font:700 20px/1 var(--f-cond);font-variant-numeric:tabular-nums}
+.hcard form{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:6px;border-top:1px dashed var(--line)}
+.hcard form label{display:grid;gap:4px;font-size:13.5px;color:var(--ink2)}
+.hcard form input{border:1px solid var(--line2);background:var(--bg);border-radius:var(--r-s);padding:7px 9px;font:700 17px var(--f-cond)}
+.hcard form .full{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+.warnchip{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:2px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--high) 55%,transparent);color:var(--high)}
+.warnchip.bad{border-color:color-mix(in srgb,var(--crit) 55%,transparent);color:var(--crit)}
+
+/* ---------- Dialog + toasts ---------- */
+dialog.dlg{border:1px solid var(--line2);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;width:min(520px,calc(100vw - 32px));box-shadow:var(--shadow)}
+dialog.dlg::backdrop{background:rgba(3,10,13,.62)}
+.dlg form{padding:20px 22px 18px;display:grid;gap:14px}
+.dlg h2{font:700 26px/1.1 var(--f-cond)}
+.dlg .list{display:grid;gap:6px;max-height:210px;overflow:auto}
+.dlg .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+.dlg textarea{min-height:84px;resize:vertical}
+.toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:min(560px,calc(100vw - 24px))}
+.toast{background:var(--raise);border:1px solid var(--line2);border-left:4px solid var(--go);border-radius:var(--r-s);padding:10px 14px;box-shadow:var(--shadow);animation:rise .22s ease-out}
+.toast.warn{border-left-color:var(--high)}
+@keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1180px){
+  .board{grid-template-columns:350px minmax(0,1fr)}
+  .mapcol{display:none}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:54px minmax(0,1fr) 62px;grid-template-areas:"top" "main" "rail"}
+  .rail{flex-direction:row;justify-content:space-around;padding:4px 6px;border-right:0;border-top:1px solid var(--line)}
+  .rail .logo,.rail .sp,.rail .desk{display:none}
+  .rail-btn{width:auto;flex:1}
+  .board{grid-template-columns:1fr}
+  .panel{position:absolute;inset:0;z-index:20;display:none;border-left:0}
+  .app.show-panel .panel{display:flex}
+  .back{display:grid}
+  .top .live,.top .user span,.chip-demo{display:none}
+  .page{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 3 3 19h18L12 3Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></symbol>
+<symbol id="i-hospital" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v16M2 21h20M12 8v6M9 11h6"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.8 1 2.8 2 3 .4-3-.8-5 1-8.5Z"/></symbol>
+<symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><path d="M5 21V6l8-3v18M13 8h6v13M8 9h2M8 13h2M8 17h2M16 12h.01M16 16h.01"/></symbol>
+<symbol id="i-quake" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 3.5 12 3-9 2 3h5"/></symbol>
+<symbol id="i-mountain" viewBox="0 0 24 24"><path d="m3 20 6-11 4 6 3-4 5 9H3Z"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-4l2-5h10l2 5v4M3 16h18M7 16v3M17 16v3M7 12h10"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3ZM12 10v5M12 18v.5"/></symbol>
+<symbol id="i-ambulance" viewBox="0 0 24 24"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><path d="M7.5 9v4M5.5 11h4"/><circle cx="6.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></symbol>
+<symbol id="i-rescue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m6 6 3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/></symbol>
+<symbol id="i-medical" viewBox="0 0 24 24"><path d="M4 4v6a5 5 0 0 0 10 0V4M9 15v1a4 4 0 0 0 8 0v-2"/><circle cx="17" cy="12" r="2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+</defs>
+</svg>
+
+<div class="app" id="app">
+  <nav class="rail" aria-label="Main">
+    <div class="logo" title="DisasterAI"><svg class="ic"><use href="#i-logo"/></svg></div>
+    <button class="rail-btn" data-act="nav" data-view="incidents" aria-current="page" id="nav-incidents"><svg class="ic"><use href="#i-list"/></svg>Incidents<span class="n" id="nav-badge" hidden></span></button>
+    <button class="rail-btn" data-act="nav" data-view="resources" id="nav-resources"><svg class="ic"><use href="#i-truck"/></svg>Units</button>
+    <button class="rail-btn" data-act="nav" data-view="hospitals" id="nav-hospitals"><svg class="ic"><use href="#i-hospital"/></svg>Hospitals</button>
+    <div class="sp"></div>
+    <button class="rail-btn desk" data-act="sim-new" title="Demo only: adds an incoming report"><svg class="ic"><use href="#i-bolt"/></svg>New report</button>
+    <button class="rail-btn desk" data-act="theme" id="theme-btn" title="Switch day or night view"><svg class="ic"><use href="#i-sun"/></svg>Theme</button>
+  </nav>
+
+  <header class="top">
+    <h1 id="page-title">Incidents</h1>
+    <span class="chip-demo" title="Phase 1 uses synthetic data only">Demo data</span>
+    <div class="sp"></div>
+    <div class="live" id="live"><i></i><span id="live-text">Live, updated just now</span></div>
+    <div class="clock" id="clock" aria-label="Current time">--:--:--</div>
+    <div class="user"><span>Duty officer</span><button class="iconbtn" aria-label="Sign out" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button></div>
+  </header>
+
+  <main class="main">
+    <!-- INCIDENTS -->
+    <section class="view board" id="v-incidents" aria-label="Incidents">
+      <div class="strip" id="strip"></div>
+      <aside class="queue" aria-label="Incident queue">
+        <div class="q-head" id="q-head"></div>
+        <div class="q-list" id="q-list" role="listbox" aria-label="Incidents, most urgent first"></div>
+      </aside>
+      <section class="mapcol" aria-label="Map of incidents and response units">
+        <!-- Interactive Leaflet map container (real OpenStreetMap tiles of Bhopal) -->
+        <div class="map-container" id="map"></div>
+        <div class="map-err-notice" id="map-err-notice" hidden><span>⚠️ Map tiles unavailable. Check connection.</span></div>
+        <div class="map-layers" role="group" aria-label="Map layers">
+          <label><input type="checkbox" data-layer="inc" checked> Incidents</label>
+          <label><input type="checkbox" data-layer="units" checked> Units</label>
+          <label><input type="checkbox" data-layer="hosp" checked> Hospitals</label>
+        </div>
+        <div class="map-legend" id="legend"></div>
+        <div class="map-foot">Straight-line estimates · Not road routes</div>
+      </section>
+      <aside class="panel" id="panel" aria-label="Incident details"></aside>
+    </section>
+
+    <!-- UNITS -->
+    <section class="view page" id="v-resources" hidden></section>
+    <!-- HOSPITALS -->
+    <section class="view page" id="v-hospitals" hidden></section>
+  </main>
+</div>
+
+<dialog class="dlg" id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+(function () {
+'use strict';
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/* =====================================================================
+   Domain constants (mirror the Master Plan: section 7)
+   ===================================================================== */
+const HAZ = {
+  BUILDING_COLLAPSE: { label: 'Building collapse', w: .90, icon: 'building' },
+  EARTHQUAKE:        { label: 'Earthquake',        w: .90, icon: 'quake' },
+  FIRE:              { label: 'Fire',              w: .85, icon: 'flame' },
+  FLOOD:             { label: 'Flood',             w: .75, icon: 'water' },
+  LANDSLIDE:         { label: 'Landslide',         w: .70, icon: 'mountain' },
+  ROAD_ACCIDENT:     { label: 'Road accident',     w: .60, icon: 'car' },
+  OTHER:             { label: 'Other hazard',      w: .40, icon: 'alert' }
+};
+const FLAGS = { TRAPPED_PEOPLE: 'Trapped people', INJURIES: 'Injuries', FIRE_SPREADING: 'Fire spreading', HAZMAT: 'Hazardous materials', STRUCTURAL_DAMAGE: 'Structural damage', CHILDREN_OR_ELDERLY: 'Children or elderly', ROAD_BLOCKED: 'Road blocked' };
+const UW = { LOW: .25, MEDIUM: .5, HIGH: .75, CRITICAL: 1 };
+const LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const LVL = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', CRITICAL: 'Critical' };
+const RT = {
+  AMBULANCE:    { one: 'Ambulance',    many: 'Ambulances',  icon: 'ambulance', letter: 'A' },
+  FIRE_TRUCK:   { one: 'Fire truck',   many: 'Fire trucks', icon: 'truck',     letter: 'F' },
+  RESCUE_TEAM:  { one: 'Rescue team',  many: 'Rescue teams', icon: 'rescue',   letter: 'R' },
+  MEDICAL_TEAM: { one: 'Medical team', many: 'Medical teams', icon: 'medical', letter: 'M' }
+};
+const ST = {
+  SUBMITTED:      { t: 'Queued for AI', k: 'ai' },
+  ANALYZING:      { t: 'AI analysing',  k: 'ai' },
+  PENDING_REVIEW: { t: 'Needs review',  k: 'act' },
+  DISPATCHED:     { t: 'Dispatched',    k: 'go' },
+  RESOLVED:       { t: 'Resolved',      k: 'done' },
+  REJECTED:       { t: 'Not confirmed', k: 'done' }
+};
+const SPEED_KMH = 40;
+const MAX_UNITS = 10;
+
+const score = i => {
+  const hs = i.haz.map(h => HAZ[h].w);
+  const hz = hs.length ? Math.min(1, Math.max(...hs) + .05 * (hs.length - 1)) : .4;
+  const pp = (i.people == null || i.people === 0) ? 0 : Math.min(1, Math.log10(1 + i.people) / Math.log10(101));
+  const ur = i.urgency ? UW[i.urgency] : .5;
+  const rk = Math.min(1, .34 * i.flags.length);
+  return Math.round(100 * (.35 * hz + .30 * pp + .25 * ur + .10 * rk));
+};
+const levelOf = s => s >= 75 ? 'CRITICAL' : s >= 50 ? 'HIGH' : s >= 25 ? 'MEDIUM' : 'LOW';
+const rated = i => i.status !== 'ANALYZING' && i.status !== 'SUBMITTED';
+const eff = i => !rated(i) ? null : (i.override ? i.override.level : levelOf(score(i)));
+
+const rad = d => d * Math.PI / 180;
+const km = (a, b) => {
+  const R = 6371, dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+};
+const eta = d => Math.max(1, Math.ceil(d / SPEED_KMH * 60));
+const r1 = n => Math.round(n * 10) / 10;
+
+/* =====================================================================
+   Demo data (synthetic, around Bhopal as in the project's seed plan)
+   ===================================================================== */
+const req0 = (o = {}) => Object.assign({ AMBULANCE: 0, FIRE_TRUCK: 0, RESCUE_TEAM: 0, MEDICAL_TEAM: 0 }, o);
+const ago = m => Date.now() - m * 60000;
+const mkInc = o => Object.assign({ status: 'PENDING_REVIEW', haz: [], flags: [], req: req0(), people: null, urgency: null, override: null, manual: false, assigned: [], hospitalId: null, rejectReason: '', note: '', source: 'AI', save: 'saved', tl: [] }, o);
+const baseTl = (b, ai = true) => {
+  const t = [{ at: b, who: 'Citizen', text: 'Report received' }];
+  if (ai) t.push({ at: b + 25000, who: 'AI', text: 'Analysis finished and plan suggested' });
+  return t;
+};
+
+const S = {
+  view: 'incidents', selId: 'i142', theme: 'dark',
+  tab: 'all', prio: new Set(), q: '', layers: { inc: true, units: true, hosp: true },
+  lastSync: Date.now(), nextCode: 144, fresh: null, openRaise: new Set(),
+  units: [], hospitals: [], incidents: []
+};
+
+const U = (id, type, call, base, lat, lng) => ({ id, type, call, base, lat, lng, status: 'AVAILABLE', inc: null });
+S.units = [
+  U('u1', 'AMBULANCE', 'AMB-01', 'Old City post', 23.2680, 77.3980),
+  U('u2', 'AMBULANCE', 'AMB-02', 'New Market post', 23.2350, 77.4020),
+  U('u3', 'AMBULANCE', 'AMB-03', 'Habibganj post', 23.2290, 77.4380),
+  U('u4', 'AMBULANCE', 'AMB-04', 'Govindpura post', 23.2380, 77.4500),
+  U('u5', 'AMBULANCE', 'AMB-05', 'Kolar post', 23.2000, 77.4200),
+  U('u6', 'AMBULANCE', 'AMB-06', 'Karond post', 23.2850, 77.4350),
+  U('u7', 'FIRE_TRUCK', 'FIRE-01', 'Old City fire station', 23.2630, 77.4040),
+  U('u8', 'FIRE_TRUCK', 'FIRE-02', 'Govindpura fire station', 23.2310, 77.4520),
+  U('u9', 'FIRE_TRUCK', 'FIRE-03', 'Habibganj fire station', 23.2250, 77.4400),
+  U('u10', 'FIRE_TRUCK', 'FIRE-04', 'Bairagarh fire station', 23.2800, 77.3600),
+  U('u11', 'RESCUE_TEAM', 'RES-01', 'Central rescue base', 23.2500, 77.4150),
+  U('u12', 'RESCUE_TEAM', 'RES-02', 'Kolar rescue base', 23.2100, 77.4150),
+  U('u13', 'RESCUE_TEAM', 'RES-03', 'North rescue base', 23.2900, 77.4200),
+  U('u14', 'MEDICAL_TEAM', 'MED-01', 'Central medical base', 23.2450, 77.4100),
+  U('u15', 'MEDICAL_TEAM', 'MED-02', 'Govindpura medical base', 23.2400, 77.4480),
+  U('u16', 'MEDICAL_TEAM', 'MED-03', 'Kolar medical base', 23.2080, 77.4300)
+];
+S.hospitals = [
+  { id: 'h1', name: 'Central District Hospital', lat: 23.2570, lng: 77.4050, total: 310, avail: 24, icuT: 40, icuA: 3, upd: ago(12) },
+  { id: 'h2', name: 'Lakeside Medical College', lat: 23.2420, lng: 77.4180, total: 520, avail: 61, icuT: 60, icuA: 9, upd: ago(66) },
+  { id: 'h3', name: 'Kolar Road Hospital', lat: 23.2080, lng: 77.4280, total: 140, avail: 0, icuT: 12, icuA: 0, upd: ago(430) },
+  { id: 'h4', name: 'Bairagarh Civil Hospital', lat: 23.2810, lng: 77.3640, total: 90, avail: 18, icuT: 8, icuA: 2, upd: ago(190) },
+  { id: 'h5', name: 'Govindpura Trauma Centre', lat: 23.2360, lng: 77.4510, total: 120, avail: 9, icuT: 15, icuA: 1, upd: ago(40) }
+];
+
+(function seed() {
+  const a = S.incidents;
+  a.push(mkInc({ id: 'i142', code: 'INC-000142', born: ago(11), loc: 'Chowk Bazaar, Old City', lat: 23.2660, lng: 77.4010,
+    desc: 'Three-storey residential building collapsed near Chowk Bazaar after a loud crack. People are shouting from under the rubble. At least 15 inside, some are children. The road is blocked by debris.',
+    summary: 'Residential building collapse with about 15 people reported trapped, including children. Access road blocked.',
+    haz: ['BUILDING_COLLAPSE'], urgency: 'CRITICAL', flags: ['TRAPPED_PEOPLE', 'STRUCTURAL_DAMAGE'], people: 15,
+    req: req0({ AMBULANCE: 3, FIRE_TRUCK: 1, RESCUE_TEAM: 2, MEDICAL_TEAM: 1 }) }));
+  a.push(mkInc({ id: 'i141', code: 'INC-000141', born: ago(17), loc: 'Plastic godown, Govindpura industrial area', lat: 23.2330, lng: 77.4560,
+    desc: 'Big fire in a plastic godown, black smoke and flames spreading to the next shed. Not sure if workers are still inside.',
+    summary: 'Warehouse fire spreading between sheds with heavy smoke. Presence of workers unknown; plastics may release toxic fumes.',
+    haz: ['FIRE'], urgency: 'HIGH', flags: ['FIRE_SPREADING', 'HAZMAT'], people: null,
+    req: req0({ AMBULANCE: 1, FIRE_TRUCK: 2 }) }));
+  a.push(mkInc({ id: 'i140', code: 'INC-000140', born: ago(26), loc: 'Kolar colony, low-lying lanes', lat: 23.2050, lng: 77.4250,
+    desc: 'Water entering houses in the low-lying part of Kolar colony after overnight rain. Elderly residents cannot leave. About 40 people are on first floors.',
+    summary: 'Flooding in a residential colony. Around 40 people stranded on upper floors, including elderly residents.',
+    haz: ['FLOOD'], urgency: 'HIGH', flags: ['CHILDREN_OR_ELDERLY'], people: 40,
+    req: req0({ RESCUE_TEAM: 3, AMBULANCE: 1, MEDICAL_TEAM: 1 }) }));
+  a.push(mkInc({ id: 'i139', code: 'INC-000139', born: ago(8), loc: 'Karond overbridge', lat: 23.2900, lng: 77.4400,
+    desc: 'There is a strong gas smell near the Karond overbridge and people nearby are coughing.',
+    summary: null, haz: [], flags: [], people: null, manual: true }));
+  a.push(mkInc({ id: 'i143', code: 'INC-000143', born: ago(1), loc: 'Bypass near Misrod', lat: 23.2150, lng: 77.4700, status: 'ANALYZING',
+    desc: 'Truck and bus collided on the bypass near Misrod. Several people injured, traffic completely blocked.', people: 4 }));
+  a.push(mkInc({ id: 'i138', code: 'INC-000138', born: ago(52), loc: 'Habibganj market', lat: 23.2300, lng: 77.4350, status: 'DISPATCHED',
+    desc: 'Fire in a shop in Habibganj market. Shopkeepers have evacuated, nobody is hurt.',
+    summary: 'Single-shop fire in a busy market. No injuries reported; shopkeepers evacuated.',
+    haz: ['FIRE'], urgency: 'MEDIUM', flags: [], people: 0, req: req0({ FIRE_TRUCK: 1, AMBULANCE: 1 }),
+    assigned: ['u9', 'u3'], hospitalId: 'h2' }));
+  a.push(mkInc({ id: 'i137', code: 'INC-000137', born: ago(190), loc: 'Bairagarh crossing', lat: 23.2850, lng: 77.3550, status: 'RESOLVED',
+    desc: 'Two bikes and a car collided at the crossing, two people injured.',
+    summary: 'Multi-vehicle collision with two injured people.',
+    haz: ['ROAD_ACCIDENT'], urgency: 'MEDIUM', flags: ['INJURIES'], people: 2, req: req0({ AMBULANCE: 1 }),
+    assigned: ['u6'], hospitalId: 'h4', note: 'Two injured taken to Bairagarh Civil Hospital. Road cleared.' }));
+  a.push(mkInc({ id: 'i136', code: 'INC-000136', born: ago(240), loc: 'Arera Colony, near the market', lat: 23.2400, lng: 77.4300, status: 'REJECTED',
+    desc: 'Saw smoke from far away, not sure where it is coming from.', summary: 'Unspecific smoke sighting with no confirmed location.',
+    haz: ['FIRE'], urgency: 'LOW', flags: [], people: null, rejectReason: 'Fire brigade on patrol confirmed a false alarm.' }));
+
+  a.forEach(i => { i.tl = baseTl(i.born, !i.manual && i.status !== 'ANALYZING'); });
+  const by = id => a.find(x => x.id === id);
+  by('i139').tl.push({ at: by('i139').born + 40000, who: 'AI', text: 'Analysis failed (timeout). Waiting for you.' });
+  by('i143').tl = [{ at: by('i143').born, who: 'Citizen', text: 'Report received' }];
+  by('i138').tl.push({ at: ago(46), who: 'You', text: 'Approved and dispatched 2 units' });
+  by('i137').tl.push({ at: ago(180), who: 'You', text: 'Approved and dispatched 1 unit' }, { at: ago(150), who: 'You', text: 'Resolved. 1 unit released' });
+  by('i136').tl.push({ at: ago(232), who: 'You', text: 'Rejected as not confirmed' });
+  ['u9', 'u3'].forEach(id => { const u = S.units.find(x => x.id === id); u.status = 'ASSIGNED'; u.inc = 'i138'; });
+})();
+
+const byId = id => S.incidents.find(i => i.id === id);
+const unitById = id => S.units.find(u => u.id === id);
+const hospById = id => S.hospitals.find(h => h.id === id);
+const sel = () => byId(S.selId);
+
+/* =====================================================================
+   Plan: pure, same shape as triage/allocation.py
+   ===================================================================== */
+function planFor(i) {
+  const avail = S.units.filter(u => u.status === 'AVAILABLE');
+  const picks = {}, short = {}, units = [];
+  for (const t of Object.keys(RT)) {
+    const n = i.req[t] || 0;
+    if (!n) { picks[t] = []; continue; }
+    const sorted = avail.filter(u => u.type === t).map(u => ({ u, d: km(i, { lat: u.lat, lng: u.lng }) }))
+      .sort((a, b) => a.d - b.d || a.u.call.localeCompare(b.u.call));
+    const take = sorted.slice(0, n).map(x => ({ id: x.u.id, call: x.u.call, type: t, d: r1(x.d), eta: eta(x.d) }));
+    picks[t] = take; units.push(...take);
+    if (take.length < n) short[t] = n - take.length;
+  }
+  let hospital = null; const warnings = [];
+  if ((i.req.AMBULANCE || 0) > 0) {
+    const h = S.hospitals.filter(h => h.avail >= 1).map(h => ({ h, d: km(i, h) })).sort((a, b) => a.d - b.d)[0];
+    if (h) hospital = { id: h.h.id, name: h.h.name, d: r1(h.d), avail: h.h.avail, icuA: h.h.icuA };
+    else warnings.push('No hospital has a free bed right now.');
+  }
+  for (const [t, n] of Object.entries(short)) warnings.push(`Only ${(i.req[t] - n)} of ${i.req[t]} ${RT[t].many.toLowerCase()} ${i.req[t] - n === 1 ? 'is' : 'are'} free.`);
+  const requested = Object.values(i.req).reduce((a, b) => a + b, 0);
+  return { picks, short, units, hospital, warnings, requested };
+}
+function conflictsFor(i, plan) {
+  const out = {};
+  S.incidents.filter(o => o.id !== i.id && o.status === 'PENDING_REVIEW').forEach(o => {
+    planFor(o).units.forEach(u => { if (plan.units.some(p => p.id === u.id)) (out[u.id] = out[u.id] || []).push(o.code); });
+  });
+  return out;
+}
+function rationale(i, p) {
+  const lv = eff(i), parts = [`Priority ${LVL[lv]} (${i.override ? 'overridden by you' : score(i)}).`];
+  parts.push(i.people == null ? 'Number of people not given.' : `${plural(i.people, 'person', 'people')} reported.`);
+  if (i.haz.length) parts.push(`Hazards: ${i.haz.map(h => HAZ[h].label.toLowerCase()).join(', ')}.`);
+  if (p.units.length) parts.push(`Nearest units: ${p.units.slice(0, 3).map(u => `${u.call} ${u.d} km`).join(', ')}.`);
+  if (p.hospital) parts.push(`Hospital: ${p.hospital.name}, ${p.hospital.d} km, ${p.hospital.avail} beds free.`);
+  return parts.join(' ');
+}
+
+/* =====================================================================
+   Formatting
+   ===================================================================== */
+const minsAgo = at => Math.max(0, Math.floor((Date.now() - at) / 60000));
+const agoText = at => { const m = minsAgo(at); if (m < 1) return 'Just now'; if (m < 60) return `${m} min ago`; const h = Math.floor(m / 60); return `${h} h ${m % 60} min ago`; };
+const waitText = at => { const m = minsAgo(at); if (m < 1) return 'Waiting under 1 min'; if (m < 60) return `Waiting ${m} min`; return `Waiting ${Math.floor(m / 60)} h ${m % 60} min`; };
+const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const coords = i => `${i.lat.toFixed(4)}, ${i.lng.toFixed(4)}`;
+const statusLabel = i => i.manual && i.status === 'PENDING_REVIEW' ? { t: 'AI failed. Enter details', k: 'warn' } : ST[i.status];
+const pillHtml = i => { const s = statusLabel(i); return `<span class="pill" data-k="${s.k}"><i></i>${esc(s.t)}</span>`; };
+const prioHtml = i => {
+  const l = eff(i);
+  if (!l) return `<span class="prio none">Rating…</span>`;
+  return `<span class="prio" data-l="${l}">${LVL[l]} <b>${i.override ? '' : score(i)}</b>${i.override ? '<span title="Overridden by authority">set by you</span>' : ''}</span>`.replace('<b></b>', '');
+};
+const group = i => ['PENDING_REVIEW', 'ANALYZING', 'SUBMITTED'].includes(i.status) ? 'action' : i.status === 'DISPATCHED' ? 'dispatched' : 'closed';
+const rank = i => { const l = eff(i); return l ? LEVELS.indexOf(l) : -1; };
+
+/* =====================================================================
+   Rendering: strip, queue
+   ===================================================================== */
+function visibleIncidents() {
+  const q = S.q.trim().toLowerCase();
+  return S.incidents.filter(i => {
+    if (S.tab !== 'all' && group(i) !== S.tab) return false;
+    if (S.prio.size && !S.prio.has(eff(i))) return false;
+    if (q) {
+      const hay = [i.code, i.loc, i.desc, i.summary, ...i.haz.map(h => HAZ[h].label)].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    const ga = ['action', 'dispatched', 'closed'].indexOf(group(a)), gb = ['action', 'dispatched', 'closed'].indexOf(group(b));
+    if (ga !== gb) return ga - gb;
+    if (ga === 0) return rank(b) - rank(a) || (score(b) - score(a)) || a.born - b.born;
+    return b.born - a.born;
+  });
+}
+
+function renderStrip() {
+  const n = f => S.incidents.filter(f).length;
+  const review = n(i => i.status === 'PENDING_REVIEW');
+  const crit = n(i => i.status === 'PENDING_REVIEW' && eff(i) === 'CRITICAL');
+  const ai = n(i => i.status === 'ANALYZING' || i.status === 'SUBMITTED');
+  const disp = n(i => i.status === 'DISPATCHED');
+  const res = n(i => i.status === 'RESOLVED');
+  const free = S.units.filter(u => u.status === 'AVAILABLE').length;
+  const pr = (active) => active ? 'true' : 'false';
+  $('#strip').innerHTML = `
+    <button class="stat" style="--c:var(--go)" data-act="stat" data-tab="action" aria-pressed="${pr(S.tab === 'action' && !S.prio.size)}"><b>${review}</b><span>Need your review</span></button>
+    <button class="stat" style="--c:var(--crit)" data-act="stat" data-tab="action" data-prio="CRITICAL" aria-pressed="${pr(S.prio.has('CRITICAL') && S.prio.size === 1)}"><b>${crit}</b><span>Critical, waiting</span></button>
+    <button class="stat" style="--c:var(--high)" data-act="stat" data-tab="action"><b>${ai}</b><span>AI analysing</span></button>
+    <button class="stat" style="--c:var(--go)" data-act="stat" data-tab="dispatched" aria-pressed="${pr(S.tab === 'dispatched')}"><b>${disp}</b><span>Dispatched</span></button>
+    <button class="stat" style="--c:var(--ink3)" data-act="stat" data-tab="closed" aria-pressed="${pr(S.tab === 'closed')}"><b>${res}</b><span>Resolved today</span></button>
+    <button class="stat" style="--c:var(--low)" data-act="nav" data-view="resources"><b>${free}<small class="faint" style="font:500 16px var(--f-body)"> / ${S.units.length}</small></b><span>Units free</span></button>
+    <div class="sp"></div>
+    <div class="tail"><span id="sync-text">Updated just now</span><button class="iconbtn" data-act="refresh" aria-label="Refresh now" title="Refresh now">${ic('refresh')}</button></div>`;
+  const badge = $('#nav-badge'); badge.hidden = review === 0; badge.textContent = review;
+}
+
+function renderQueueHead() {
+  const c = f => S.incidents.filter(f).length;
+  const tabs = [['all', 'All', S.incidents.length], ['action', 'Needs action', c(i => group(i) === 'action')], ['dispatched', 'Dispatched', c(i => group(i) === 'dispatched')], ['closed', 'Closed', c(i => group(i) === 'closed')]];
+  $('#q-head').innerHTML = `
+    <label class="search">${ic('search', 'sm')}<span class="sr">Search incidents</span><input type="search" id="q" placeholder="Search by code, place or hazard" value="${esc(S.q)}" autocomplete="off"></label>
+    <div class="tabs" role="group" aria-label="Show">${tabs.map(([k, l, n]) => `<button data-act="tab" data-tab="${k}" aria-pressed="${S.tab === k}">${l}<span>${n}</span></button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Priority">${LEVELS.slice().reverse().map(l => `<button class="fchip" data-l="${l}" data-act="prio" data-p="${l}" aria-pressed="${S.prio.has(l)}">${LVL[l]}</button>`).join('')}</div>`;
+}
+
+function card(i) {
+  const l = eff(i), hz = i.haz.slice(0, 2);
+  const late = i.status === 'PENDING_REVIEW' && minsAgo(i.born) >= 10;
+  const g = group(i);
+  const right = g === 'action' ? `<span class="${late ? 'late' : ''}">${waitText(i.born)}</span>` : `<span>${agoText(i.born)}</span>`;
+  return `<button class="inc ${g === 'closed' ? 'closed' : ''} ${S.fresh === i.id ? 'fresh' : ''}" role="option" aria-selected="${i.id === S.selId}" data-act="select-inc" data-id="${i.id}" ${l ? `data-l="${l}"` : ''}>
+    <span class="r1"><span class="code">${i.code}</span>${prioHtml(i)}</span>
+    <span class="r2">${hz.length ? hz.map(h => `<span>${ic(HAZ[h].icon, 'sm')}${HAZ[h].label}</span>`).join('') : `<span class="muted">${i.status === 'ANALYZING' ? 'Hazards pending' : 'No hazards yet'}</span>`}
+      ${i.people != null ? `<span>${ic('user', 'sm')}${i.people}</span>` : ''}</span>
+    <span class="loc">${ic('pin', 'sm')}${esc(i.loc)}</span>
+    <span class="r4">${pillHtml(i)}${right}</span>
+  </button>`;
+}
+
+function renderQueue() {
+  const list = visibleIncidents();
+  const el = $('#q-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><p>No incidents match these filters.</p><button class="btn sm" data-act="clear">Clear filters</button></div>`;
+    return;
+  }
+  const names = { action: 'Needs action', dispatched: 'Dispatched', closed: 'Closed' };
+  let html = '', last = '';
+  list.forEach(i => {
+    const g = group(i);
+    if (g !== last) { html += `<div class="q-group" role="presentation"><b>${names[g]}</b><span>${list.filter(x => group(x) === g).length}</span></div>`; last = g; }
+    html += card(i);
+  });
+  const top = el.scrollTop; el.innerHTML = html; el.scrollTop = top;
+}
+
+/* =====================================================================
+   Real Geographic Map (Leaflet + OpenStreetMap)
+   ===================================================================== */
+let mapInstance = null;
+let incidentLayerGroup = null;
+let unitLayerGroup = null;
+let hospitalLayerGroup = null;
+let linesLayerGroup = null;
+
+function initLeafletMap() {
+  const container = document.getElementById('map');
+  if (!container || mapInstance) return;
+
+  // Center initial view around central Bhopal, Madhya Pradesh (23.2599, 77.4126)
+  mapInstance = L.map('map', {
+    center: [23.2599, 77.4126],
+    zoom: 13,
+    zoomControl: true,
+    attributionControl: true,
+  });
+
+  const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+  });
+
+  tileLayer.on('tileerror', () => {
+    const notice = document.getElementById('map-err-notice');
+    if (notice) notice.hidden = false;
+  });
+
+  tileLayer.addTo(mapInstance);
+
+  // Initialize LayerGroups for clean updates
+  linesLayerGroup = L.layerGroup().addTo(mapInstance);
+  hospitalLayerGroup = L.layerGroup().addTo(mapInstance);
+  unitLayerGroup = L.layerGroup().addTo(mapInstance);
+  incidentLayerGroup = L.layerGroup().addTo(mapInstance);
+
+  // Watch container size changes to prevent grey/broken tile gaps
+  const observer = new ResizeObserver(() => {
+    if (mapInstance) mapInstance.invalidateSize();
+  });
+  const mapCol = document.querySelector('.mapcol');
+  if (mapCol) observer.observe(mapCol);
+}
+
+function renderMap() {
+  if (!mapInstance) {
+    initLeafletMap();
+    if (!mapInstance) return;
+  }
+
+  // Ensure dimensions match container
+  mapInstance.invalidateSize();
+
+  const sel0 = sel();
+  const plan = sel0 && sel0.status === 'PENDING_REVIEW' ? planFor(sel0) : null;
+  const planIds = new Set(plan ? plan.units.map(u => u.id) : []);
+  const assigned = sel0 && sel0.status === 'DISPATCHED' ? sel0.assigned : [];
+
+  // Clear previous markers & polylines
+  linesLayerGroup.clearLayers();
+  hospitalLayerGroup.clearLayers();
+  unitLayerGroup.clearLayers();
+  incidentLayerGroup.clearLayers();
+
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  const lineColor = isDark ? '#35d3c0' : '#0b7f75';
+  const hospLineColor = isDark ? '#9db5b7' : '#6b878f';
+
+  // 1. Connection lines (straight-line connections from selected incident)
+  if (S.layers.inc && sel0) {
+    const incPos = [sel0.lat, sel0.lng];
+    const targets = plan ? plan.units.map(u => unitById(u.id)) : assigned.map(unitById);
+
+    targets.filter(Boolean).forEach(u => {
+      const line = L.polyline([incPos, [u.lat, u.lng]], {
+        color: lineColor,
+        weight: 2.5,
+        dashArray: plan ? '6, 6' : undefined,
+        opacity: 0.85,
+        interactive: false,
+      });
+      linesLayerGroup.addLayer(line);
+    });
+
+    const hid = plan ? (plan.hospital && plan.hospital.id) : sel0.hospitalId;
+    if (hid) {
+      const hh = hospById(hid);
+      if (hh) {
+        const hLine = L.polyline([incPos, [hh.lat, hh.lng]], {
+          color: hospLineColor,
+          weight: 2,
+          dashArray: '4, 4',
+          opacity: 0.8,
+          interactive: false,
+        });
+        linesLayerGroup.addLayer(hLine);
+      }
+    }
+  }
+
+  // 2. Hospitals Layer
+  if (S.layers.hosp) {
+    S.hospitals.forEach(hp => {
+      const isPlan = (plan && plan.hospital && plan.hospital.id === hp.id) || (sel0 && sel0.hospitalId === hp.id);
+      const icon = L.divIcon({
+        className: 'leaflet-div-icon',
+        html: `<div class="mk-hosp ${isPlan ? 'plan' : ''}">
+          <div class="circle">
+            <svg viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke-linecap="round"/></svg>
+          </div>
+        </div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+
+      const marker = L.marker([hp.lat, hp.lng], { icon });
+      marker.bindTooltip(`<strong>${esc(hp.name)}</strong><br>${hp.avail} / ${hp.total} beds free · ${hp.icuA} ICU free`, {
+        className: 'map-tt',
+        direction: 'top',
+        offset: [0, -10],
+      });
+      hospitalLayerGroup.addLayer(marker);
+    });
+  }
+
+  // 3. Response Units Layer
+  if (S.layers.units) {
+    S.units.forEach(u => {
+      const busy = u.status === 'ASSIGNED';
+      const isPlan = planIds.has(u.id) || assigned.includes(u.id);
+
+      const icon = L.divIcon({
+        className: 'leaflet-div-icon',
+        html: `<div class="mk-unit ${busy && !isPlan ? 'busy' : ''} ${isPlan ? 'plan' : ''}">
+          <div class="box">${RT[u.type].letter}</div>
+        </div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+
+      const marker = L.marker([u.lat, u.lng], { icon });
+      marker.bindTooltip(`<strong>${u.call}</strong> (${RT[u.type].one})<br>Base: ${esc(u.base)}<br>Status: ${busy ? 'Assigned' : 'Available'}`, {
+        className: 'map-tt',
+        direction: 'top',
+        offset: [0, -10],
+      });
+      unitLayerGroup.addLayer(marker);
+    });
+  }
+
+  // 4. Incidents Layer
+  if (S.layers.inc) {
+    S.incidents.filter(i => group(i) !== 'closed' || i.id === S.selId).forEach(i => {
+      const l = eff(i) || 'MEDIUM';
+      const closed = group(i) === 'closed';
+      const isSel = i.id === S.selId;
+      const pulse = l === 'CRITICAL' && i.status === 'PENDING_REVIEW';
+
+      const icon = L.divIcon({
+        className: 'leaflet-div-icon',
+        html: `<div class="mk-inc ${isSel ? 'sel' : ''} ${closed ? 'closed' : ''}" style="--c: var(--${l.toLowerCase()});">
+          ${pulse ? '<span class="pulse"></span>' : ''}
+          <span class="ring"></span>
+          <span class="dot">${i.code.slice(-3)}</span>
+        </div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+      });
+
+      const marker = L.marker([i.lat, i.lng], { icon, zIndexOffset: isSel ? 500 : 100 });
+      marker.bindTooltip(`<strong>${i.code}</strong> · ${esc(i.loc)}<br>Priority: ${LVL[l] || 'Pending'} · ${statusLabel(i).t}`, {
+        className: 'map-tt',
+        direction: 'top',
+        offset: [0, -12],
+      });
+
+      marker.on('click', () => {
+        select(i.id);
+      });
+
+      incidentLayerGroup.addLayer(marker);
+    });
+  }
+
+  // Legend update
+  $('#legend').innerHTML = `
+    <div>${LEVELS.slice().reverse().map(l => `<span data-l="${l}"><i></i>${LVL[l]}</span>`).join('')}</div>
+    <div><span><i class="u"></i>Unit (letter = type)</span><span>${ic('hospital', 'sm')} Hospital</span></div>
+  `;
+}
+
+/* =====================================================================
+   Panel
+   ===================================================================== */
+const stepper = (key, val, o = {}) => `<span class="stepper ${o.sm ? 'sm' : ''}"><button type="button" data-act="${o.dec}" ${o.t ? `data-t="${o.t}"` : ''} aria-label="Fewer ${o.what}" ${val <= (o.min ?? 0) || o.off ? 'disabled' : ''}>−</button><input type="number" inputmode="numeric" min="${o.min ?? 0}" max="${o.max}" value="${val ?? ''}" data-fk="${key}" data-in="${o.inp}" ${o.t ? `data-t="${o.t}"` : ''} aria-label="${o.what}" ${o.off ? 'disabled' : ''}><button type="button" data-act="${o.inc}" ${o.t ? `data-t="${o.t}"` : ''} aria-label="More ${o.what}" ${val >= o.max || o.off ? 'disabled' : ''}>+</button></span>`;
+
+function slotsHtml(i, p, conf) {
+  return Object.keys(RT).map(t => {
+    const n = i.req[t] || 0, picks = p.picks[t] || [];
+    const slots = picks.map(u => `<span class="slot" title="${esc(unitById(u.id).base)}"><b>${u.call}</b><span class="eta">${u.eta} min</span><span>${u.d} km</span>${conf[u.id] ? `<span class="dup" title="Also suggested for ${conf[u.id].join(', ')}" aria-label="Also suggested for ${conf[u.id].join(', ')}">!</span>` : ''}</span>`).join('') +
+      (p.short[t] ? Array.from({ length: p.short[t] }, () => `<span class="slot short">No unit free</span>`).join('') : '');
+    return `<div class="trow"><div class="t-label">${ic(RT[t].icon)}${RT[t].many}</div>${stepper('req-' + t, n, { dec: 'req-', inc: 'req+', t, what: RT[t].many.toLowerCase(), max: MAX_UNITS, sm: true })}${n ? `<div class="slots">${slots}</div>` : ''}</div>`;
+  }).join('');
+}
+
+function triageEditor(i, edit) {
+  const dis = edit ? '' : 'disabled';
+  return `
+  <div class="field"><span class="lab" id="lh">Hazards</span><div class="opts" role="group" aria-labelledby="lh">${Object.entries(HAZ).map(([k, v]) => `<button type="button" class="opt" data-act="haz" data-k="${k}" aria-pressed="${i.haz.includes(k)}" ${dis}>${ic(v.icon, 'sm')}${v.label}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab" id="lu">Urgency</span><div class="seg" role="radiogroup" aria-labelledby="lu">${LEVELS.map(l => `<button type="button" role="radio" aria-checked="${i.urgency === l}" data-act="urg" data-k="${l}" ${dis}>${LVL[l]}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab">People affected <span class="hint">As reported by the citizen</span></span>
+    <div class="inline">${stepper('people', i.people ?? 0, { dec: 'ppl-', inc: 'ppl+', inp: 'people', what: 'people affected', max: 100000, off: !edit || i.people == null })}
+    <label class="check"><input type="checkbox" data-act="ppl-unknown" ${i.people == null ? 'checked' : ''} ${dis}> Unknown</label></div></div>
+  <div class="field"><span class="lab" id="lf">Risk flags</span><div class="opts" role="group" aria-labelledby="lf">${Object.entries(FLAGS).map(([k, v]) => `<button type="button" class="opt" data-act="flag" data-k="${k}" aria-pressed="${i.flags.includes(k)}" ${dis}>${v}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab">Priority</span><div class="prio-row">${prioHtml(i)}<span class="hint">${i.override ? esc(i.override.reason || '') : 'Worked out from hazards, people, urgency and flags'}</span></div>
+    ${edit ? `<details class="override" ${i.override || S.openRaise.has(i.id) ? 'open' : ''}><summary>Set priority yourself</summary><div class="grid">
+      <select aria-label="Priority level" data-fk="ovl" data-in="ov-level"><option value="">Use calculated priority</option>${LEVELS.slice().reverse().map(l => `<option value="${l}" ${i.override && i.override.level === l ? 'selected' : ''}>${LVL[l]}</option>`).join('')}</select>
+      ${i.override ? `<input type="text" maxlength="300" data-fk="ovr" data-in="ov-reason" placeholder="Why are you changing it?" aria-label="Reason for override" value="${esc(i.override.reason)}">${i.override.reason ? '' : '<span class="err">Add a reason so the audit log makes sense.</span>'}` : ''}
+    </div></details>` : ''}</div>`;
+}
+
+function renderPanel() {
+  const el = $('#panel'), i = sel();
+  const prev = $('.p-body', el), top = prev ? prev.scrollTop : 0, same = prev && el.dataset.id === (i && i.id);
+  const fk = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
+  const act = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.act : null, actK = document.activeElement ? (document.activeElement.dataset.k || document.activeElement.dataset.t) : null;
+  if (!i) { el.innerHTML = `<div class="p-empty">${ic('list')}<p>Select an incident to review it.</p></div>`; return; }
+  el.dataset.id = i.id;
+  const analysing = i.status === 'ANALYZING' || i.status === 'SUBMITTED';
+  const edit = i.status === 'PENDING_REVIEW';
+  const plan = edit ? planFor(i) : null;
+  const conf = plan ? conflictsFor(i, plan) : {};
+  const unitsN = plan ? plan.units.length : 0;
+
+  const head = `<div class="p-head">
+    <div class="p-title"><button class="iconbtn back" data-act="back" aria-label="Back to queue">${ic('back')}</button><h2>${i.code}</h2>${prioHtml(i)}</div>
+    <div class="p-sub">${pillHtml(i)}<span>${ic('clock', 'sm')} ${agoText(i.born)}</span></div>
+    <p class="p-loc">${ic('pin', 'sm')}<span>${esc(i.loc)}</span><small>${coords(i)}</small></p></div>`;
+
+  let body = `<div class="sec"><h3>Report</h3><p class="quote">${esc(i.desc)}</p>
+    <div class="meta"><span>${ic('user', 'sm')}${i.people == null ? 'Number of people not given' : plural(i.people, 'person', 'people') + ' affected, as reported'}</span><span>${ic('clock', 'sm')}Received ${clock(i.born)}</span></div></div>`;
+
+  if (analysing) {
+    body += `<div class="sec"><h3>AI assessment</h3><div class="callout info">${ic('spark')}<div>The AI is reading this report. It usually takes under 30 seconds, and you can edit as soon as it finishes.</div></div>
+      <div class="skel" style="width:90%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:80%"></div></div>`;
+  } else {
+    body += `<div class="sec"><h3>AI assessment <span class="tag">Advisory, you decide</span></h3>
+      ${i.manual ? `<div class="callout">${ic('alert')}<div><b>The AI could not analyse this report.</b> Set the hazards and units yourself, or try the AI again.<br><button class="btn sm" data-act="retry">Retry AI analysis</button></div></div>` : (i.summary ? `<p style="margin-bottom:12px">${esc(i.summary)}</p>` : '')}
+      ${edit && i.source === 'MANUAL_EDIT' ? '' : ''}
+      ${triageEditor(i, edit)}</div>`;
+  }
+
+  if (edit && !analysing) {
+    const msg = plan.requested === 0 ? 'No units requested yet' : (unitsN === plan.requested ? `Dispatching ${unitsN} ${unitsN === 1 ? 'unit' : 'units'}` : `Dispatching ${unitsN} of ${plan.requested} requested`);
+    body += `<div class="sec"><h3>Response plan <span class="tag">${i.source === 'AI' ? 'Suggested by AI' : 'Edited by you'}</span><span class="right" id="savestate">${i.save === 'saving' ? 'Saving…' : 'All changes saved'}</span></h3>
+      <div class="plan-sum"><b>${esc(msg)}</b></div>
+      ${plan.warnings.filter(w => !w.startsWith('Only')).map(w => `<div class="callout">${ic('alert')}<div>${esc(w)}</div></div>`).join('')}
+      ${plan.units.length && Object.keys(conf).length ? `<p class="hint" style="margin-bottom:6px"><span class="slot" style="padding:0 6px"><span class="dup">!</span></span> marks a unit also suggested for another incident waiting for review. Units are only reserved when you approve.</p>` : ''}
+      ${slotsHtml(i, plan, conf)}
+      ${plan.hospital ? `<div class="hosp-box"><div class="n">${ic('hospital')}${esc(plan.hospital.name)}</div><div class="m">${plan.hospital.d} km away. ${plan.hospital.avail} beds free, ${plan.hospital.icuA} ICU free. Nearest hospital with space.</div></div>` : (i.req.AMBULANCE ? '' : `<p class="hint" style="margin-top:8px">No hospital needed until you request an ambulance.</p>`)}
+      <p class="rationale">${esc(rationale(i, plan))}</p></div>`;
+  }
+
+  if (i.status === 'DISPATCHED' || i.status === 'RESOLVED') {
+    const rel = i.status === 'RESOLVED';
+    body += `<div class="sec"><h3>${rel ? 'Units released' : 'Units on this incident'}</h3><div class="slots" style="display:flex;flex-wrap:wrap;gap:6px">${i.assigned.map(id => { const u = unitById(id); return `<span class="slot ${rel ? 'released' : ''}"><b>${u.call}</b><span>${esc(u.base)}</span></span>`; }).join('')}</div>
+      ${i.hospitalId ? `<div class="hosp-box"><div class="n">${ic('hospital')}${esc(hospById(i.hospitalId).name)}</div><div class="m">Destination hospital</div></div>` : ''}
+      ${i.note ? `<p class="rationale"><b>Resolution note.</b> ${esc(i.note)}</p>` : ''}</div>`;
+  }
+  if (i.status === 'REJECTED') body += `<div class="sec"><h3>Not confirmed</h3><p>${esc(i.rejectReason || 'No reason given.')}</p><p class="hint" style="margin-top:6px">The citizen sees this report as "Not confirmed".</p></div>`;
+
+  body += `<div class="sec"><h3>Activity</h3><ol class="tl">${i.tl.slice().sort((a, b) => b.at - a.at).map(e => `<li><b>${esc(e.who)}</b> ${esc(e.text)}<time>${clock(e.at)}, ${agoText(e.at)}</time></li>`).join('')}</ol></div>`;
+
+  let foot = '';
+  if (edit && !analysing) {
+    const cant = unitsN === 0, why = cant ? 'Add at least one unit to dispatch.' : '';
+    foot = `<div class="p-foot"><div class="note"><span id="foot-note">${why || 'Nothing is sent until you approve.'}</span></div>
+      <div class="row"><button class="btn danger" data-act="reject-open">Reject report</button><button class="btn primary" id="approve-btn" data-act="approve-open" ${cant || i.save === 'saving' ? 'disabled' : ''}>Approve and dispatch${unitsN ? ` ${plural(unitsN, 'unit', 'units')}` : ''}</button></div></div>`;
+  } else if (i.status === 'DISPATCHED') {
+    foot = `<div class="p-foot"><div class="note"><span>Resolving frees every unit on this incident.</span></div><div class="row"><button class="btn primary" data-act="resolve-open">Resolve incident</button></div></div>`;
+  }
+  el.innerHTML = head + `<div class="p-body">${body}</div>` + foot;
+  const nb = $('.p-body', el); if (same) nb.scrollTop = top;
+  if (fk) { const t = $(`[data-fk="${fk}"]`, el); if (t) t.focus(); }
+  else if (act && actK) { const t = $(`[data-act="${act}"][data-k="${actK}"], [data-act="${act}"][data-t="${actK}"]`, el); if (t && !t.disabled) t.focus(); }
+}
+
+/* =====================================================================
+   Units and hospitals pages
+   ===================================================================== */
+const unitFilter = { type: '', status: '' };
+function renderResources() {
+  const needed = t => S.incidents.filter(i => i.status === 'PENDING_REVIEW').reduce((a, i) => a + (i.req[t] || 0), 0);
+  const cards = Object.keys(RT).map(t => {
+    const all = S.units.filter(u => u.type === t), free = all.filter(u => u.status === 'AVAILABLE').length, busy = all.length - free, need = needed(t);
+    return `<div class="card"><h3>${ic(RT[t].icon)}${RT[t].many}</h3><div class="big">${free}<small>free of ${all.length}</small></div>
+      <div class="bar" role="img" aria-label="${free} free, ${busy} assigned"><i class="a" style="width:${all.length ? free / all.length * 100 : 0}%"></i><i class="b" style="width:${all.length ? busy / all.length * 100 : 0}%"></i></div>
+      <div class="inline" style="justify-content:space-between"><span class="muted">${busy} assigned</span>${need > free ? `<span class="warnchip bad">Short by ${need - free}</span>` : `<span class="muted">${need} wanted by pending</span>`}</div></div>`;
+  }).join('');
+  const rows = S.units.filter(u => (!unitFilter.type || u.type === unitFilter.type) && (!unitFilter.status || u.status === unitFilter.status)).map(u => {
+    const inc = u.inc ? byId(u.inc) : null;
+    return `<tr><td><span class="cs">${u.call}</span></td><td>${RT[u.type].one}</td><td>${esc(u.base)}</td><td><span class="pill" data-k="${u.status === 'AVAILABLE' ? 'go' : 'warn'}"><i></i>${u.status === 'AVAILABLE' ? 'Free' : 'Assigned'}</span></td><td>${inc ? `<button class="lnk" data-act="goto-inc" data-id="${inc.id}">${inc.code}</button>` : '<span class="faint">None</span>'}</td></tr>`;
+  }).join('');
+  $('#v-resources').innerHTML = `<div class="page-in"><div><h2>Response units</h2><p class="lead">Every unit with its home base and current assignment. Units are reserved when you approve a dispatch and freed when you resolve the incident.</p></div>
+    <div class="cards">${cards}</div>
+    <div class="toolbar"><label class="sr" for="uf-type">Type</label><select id="uf-type"><option value="">All types</option>${Object.keys(RT).map(t => `<option value="${t}" ${unitFilter.type === t ? 'selected' : ''}>${RT[t].many}</option>`).join('')}</select>
+      <label class="sr" for="uf-status">Status</label><select id="uf-status"><option value="">Free and assigned</option><option value="AVAILABLE" ${unitFilter.status === 'AVAILABLE' ? 'selected' : ''}>Free only</option><option value="ASSIGNED" ${unitFilter.status === 'ASSIGNED' ? 'selected' : ''}>Assigned only</option></select></div>
+    <div class="table-wrap"><table><thead><tr><th>Call sign</th><th>Type</th><th>Home base</th><th>Status</th><th>Assigned to</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No units match.</td></tr>'}</tbody></table></div></div>`;
+}
+
+let editingH = null;
+function renderHospitals() {
+  $('#v-hospitals').innerHTML = `<div class="page-in"><div><h2>Hospitals</h2><p class="lead">Keep bed counts current. Dispatch suggestions only use hospitals with at least one free bed.</p></div>
+    <div class="hgrid">${S.hospitals.map(h => {
+      const stale = minsAgo(h.upd) >= 360, none = h.avail === 0, ed = editingH === h.id;
+      return `<article class="hcard"><h3><span>${esc(h.name)}</span><span class="hint">${agoText(h.upd).replace('ago', 'ago')}</span></h3>
+        ${none ? `<span class="warnchip bad">No beds free. Excluded from dispatch</span>` : (stale ? `<span class="warnchip">Not updated for ${Math.floor(minsAgo(h.upd) / 60)} h. Please confirm</span>` : '')}
+        <div class="metric"><div class="t"><span>Beds free</span><b>${h.avail} <span class="faint" style="font:500 14px var(--f-body)">of ${h.total}</span></b></div><div class="bar"><i class="${h.avail / h.total < .1 ? 'b' : 'c'}" style="width:${h.avail / h.total * 100}%"></i></div></div>
+        <div class="metric"><div class="t"><span>ICU free</span><b>${h.icuA} <span class="faint" style="font:500 14px var(--f-body)">of ${h.icuT}</span></b></div><div class="bar"><i class="${h.icuA / h.icuT < .1 ? 'b' : 'c'}" style="width:${h.icuA / h.icuT * 100}%"></i></div></div>
+        ${ed ? `<form data-hid="${h.id}" novalidate>
+          <label>Beds free<input name="avail" type="number" min="0" value="${h.avail}"></label><label>Total beds<input name="total" type="number" min="0" value="${h.total}"></label>
+          <label>ICU free<input name="icuA" type="number" min="0" value="${h.icuA}"></label><label>ICU total<input name="icuT" type="number" min="0" value="${h.icuT}"></label>
+          <div class="full"><span class="err" id="herr"></span></div>
+          <div class="full"><button class="btn primary sm" type="submit">Save counts</button><button class="btn ghost sm" type="button" data-act="hosp-cancel">Cancel</button></div></form>`
+        : `<div><button class="btn sm" data-act="hosp-edit" data-id="${h.id}">Update beds</button></div>`}</article>`;
+    }).join('')}</div></div>`;
+}
+
+/* =====================================================================
+   Actions on incidents
+   ===================================================================== */
+function toast(msg, warn) {
+  const t = document.createElement('div'); t.className = 'toast' + (warn ? ' warn' : ''); t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4600);
+}
+function touch(i) {
+  i.source = 'MANUAL_EDIT'; i.save = 'saving'; i.tl = i.tl.filter(e => !(e.who === 'You' && e.text === 'Edited triage details'));
+  i.tl.push({ at: Date.now(), who: 'You', text: 'Edited triage details' });
+  clearTimeout(i._t);
+  i._t = setTimeout(() => { i.save = 'saved'; const s = $('#savestate'); if (s && S.selId === i.id) s.textContent = 'All changes saved'; const b = $('#approve-btn'); if (b && S.selId === i.id && planFor(i).units.length) b.disabled = false; }, 700);
+}
+function openDialog(title, bodyHtml, confirm, tone, onConfirm) {
+  const f = $('#dlg-form');
+  f.innerHTML = `<h2>${esc(title)}</h2>${bodyHtml}<div class="actions"><button class="btn ghost" value="cancel" type="button" data-act="dlg-close">Cancel</button><button class="btn ${tone === 'danger' ? 'danger' : 'primary'}" type="submit" id="dlg-ok">${esc(confirm)}</button></div>`;
+  f.onsubmit = e => { e.preventDefault(); onConfirm($('#dlg-text') ? $('#dlg-text').value.trim() : ''); $('#dlg').close(); };
+  $('#dlg').showModal();
+}
+function approveFlow(i) {
+  const p = planFor(i);
+  const list = p.units.map(u => `<span class="slot"><b>${u.call}</b><span class="eta">${u.eta} min</span><span>${u.d} km</span></span>`).join('');
+  openDialog(`Dispatch to ${i.code}?`, `<div class="list" style="display:flex;flex-wrap:wrap;gap:6px">${list}</div>
+    ${p.hospital ? `<p class="muted">Destination: <b style="color:var(--ink)">${esc(p.hospital.name)}</b>, ${p.hospital.d} km.</p>` : ''}
+    ${Object.keys(p.short).length ? `<div class="callout">${ic('alert')}<div>Dispatching ${p.units.length} of ${p.requested} requested units. ${esc(p.warnings.filter(w => w.startsWith('Only')).join(' '))}</div></div>` : ''}
+    <p class="hint">Units are assigned straight away. Resolve the incident later to free them.</p>`, 'Approve and dispatch', 'go', () => {
+      const before = {}; S.incidents.filter(o => o.id !== i.id && o.status === 'PENDING_REVIEW').forEach(o => before[o.id] = planFor(o).units.map(u => u.id));
+      const pl = planFor(i);
+      pl.units.forEach(u => { const x = unitById(u.id); x.status = 'ASSIGNED'; x.inc = i.id; });
+      i.assigned = pl.units.map(u => u.id); i.hospitalId = pl.hospital ? pl.hospital.id : null; i.status = 'DISPATCHED';
+      i.tl.push({ at: Date.now(), who: 'You', text: `Approved and dispatched ${plural(pl.units.length, 'unit', 'units')}` });
+      toast(`Dispatched ${plural(pl.units.length, 'unit', 'units')} to ${i.code}.`);
+      Object.keys(before).forEach(id => { const o = byId(id), after = planFor(o).units.map(u => u.id), lost = before[id].filter(x => !after.includes(x)); if (lost.length) setTimeout(() => toast(`${o.code} plan updated: ${lost.map(x => unitById(x).call).join(', ')} no longer free.`, true), 500); });
+      afterChange();
+    });
+}
+function rejectFlow(i) {
+  openDialog(`Reject ${i.code}?`, `<p class="muted">The citizen will see this report as "Not confirmed".</p><label class="lab" for="dlg-text">Reason <span class="hint">Optional, shown to the citizen</span></label><textarea id="dlg-text" maxlength="300" placeholder="For example: confirmed false alarm by patrol"></textarea>`, 'Reject report', 'danger', t => {
+    i.status = 'REJECTED'; i.rejectReason = t; i.tl.push({ at: Date.now(), who: 'You', text: 'Rejected as not confirmed' });
+    toast(`${i.code} rejected.`); afterChange();
+  });
+}
+function resolveFlow(i) {
+  openDialog(`Resolve ${i.code}?`, `<p class="muted">${plural(i.assigned.length, 'unit', 'units')} will be freed for new incidents.</p><label class="lab" for="dlg-text">Resolution note <span class="hint">Optional</span></label><textarea id="dlg-text" maxlength="500" placeholder="What happened and how it ended"></textarea>`, 'Resolve incident', 'go', t => {
+    i.assigned.forEach(id => { const u = unitById(id); u.status = 'AVAILABLE'; u.inc = null; });
+    i.status = 'RESOLVED'; i.note = t; i.tl.push({ at: Date.now(), who: 'You', text: `Resolved. ${plural(i.assigned.length, 'unit', 'units')} freed` });
+    toast(`${i.code} resolved. ${plural(i.assigned.length, 'unit', 'units')} freed.`); afterChange();
+  });
+}
+function finishAnalysis(i, tpl) {
+  Object.assign(i, tpl, { status: 'PENDING_REVIEW', manual: false, source: 'AI', save: 'saved' });
+  i.tl.push({ at: Date.now(), who: 'AI', text: 'Analysis finished and plan suggested' });
+  renderAll();
+}
+const TEMPLATES = [
+  { loc: 'Piplani bus stop', lat: 23.2150, lng: 77.4600, people: 6, desc: 'Gas cylinder blast in a tea stall next to the bus stop. Several people burned and the stall is on fire.', summary: 'Cylinder explosion and fire at a roadside stall with several burn injuries.', haz: ['FIRE'], urgency: 'HIGH', flags: ['INJURIES', 'FIRE_SPREADING'], req: req0({ FIRE_TRUCK: 1, AMBULANCE: 2, MEDICAL_TEAM: 1 }) },
+  { loc: 'Lalghati, near the lake road', lat: 23.2700, lng: 77.3780, people: 3, desc: 'Landslide of loose soil on the lake road. A car is partly buried and the road is shut.', summary: 'Soil slip burying a vehicle with up to three occupants. Road blocked.', haz: ['LANDSLIDE'], urgency: 'HIGH', flags: ['TRAPPED_PEOPLE', 'ROAD_BLOCKED'], req: req0({ RESCUE_TEAM: 1, AMBULANCE: 1 }) },
+  { loc: 'Arera Colony, E-4', lat: 23.2250, lng: 77.4330, people: 12, desc: 'Part of an old apartment block balcony fell. People on lower floors are hurt and one flat is full of dust.', summary: 'Partial structural failure of an apartment block with injuries on lower floors.', haz: ['BUILDING_COLLAPSE'], urgency: 'HIGH', flags: ['INJURIES', 'STRUCTURAL_DAMAGE'], req: req0({ RESCUE_TEAM: 1, AMBULANCE: 2 }) }
+];
+function simulate() {
+  const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
+  const n = S.nextCode++, i = mkInc({ id: 'i' + n, code: 'INC-' + String(n).padStart(6, '0'), born: Date.now(), loc: t.loc, lat: t.lat, lng: t.lng, desc: t.desc, people: t.people, status: 'ANALYZING' });
+  i.tl = [{ at: i.born, who: 'Citizen', text: 'Report received' }];
+  S.incidents.push(i); S.fresh = i.id; renderAll(); setTimeout(() => { S.fresh = null; }, 3000);
+  toast(`New report ${i.code}. AI is analysing it.`);
+  setTimeout(() => finishAnalysis(i, { summary: t.summary, haz: t.haz, urgency: t.urgency, flags: t.flags, req: t.req }), 3500);
+}
+function afterChange() { renderAll(); }
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+function renderAll() {
+  renderStrip(); renderQueueHead(); renderQueue(); renderMap(); renderPanel();
+  if (S.view === 'resources') renderResources();
+  if (S.view === 'hospitals') renderHospitals();
+}
+function setView(v) {
+  S.view = v;
+  $$('.view').forEach(x => x.hidden = x.id !== 'v-' + v);
+  $$('.rail-btn[data-view]').forEach(b => b.toggleAttribute('aria-current', b.dataset.view === v) || (b.dataset.view !== v && b.removeAttribute('aria-current')));
+  $$('.rail-btn[data-view]').forEach(b => { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); });
+  $('#page-title').textContent = { incidents: 'Incidents', resources: 'Response units', hospitals: 'Hospitals' }[v];
+  renderAll();
+  if (v === 'incidents' && mapInstance) {
+    setTimeout(() => mapInstance.invalidateSize(), 50);
+  }
+}
+function select(id) {
+  S.selId = id; $('#app').classList.add('show-panel'); renderAll();
+  const c = $(`.inc[data-id="${id}"]`); if (c) c.scrollIntoView({ block: 'nearest' });
+  const targetInc = byId(id);
+  if (targetInc && mapInstance) {
+    mapInstance.panTo([targetInc.lat, targetInc.lng], { animate: true, duration: 0.5 });
+  }
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act, i = sel();
+  switch (act) {
+    case 'nav': setView(a.dataset.view); break;
+    case 'select-inc': select(a.dataset.id); break;
+    case 'goto-inc': setView('incidents'); S.tab = 'all'; S.prio.clear(); S.q = ''; select(a.dataset.id); break;
+    case 'back': $('#app').classList.remove('show-panel'); break;
+    case 'tab': S.tab = a.dataset.tab; renderAll(); break;
+    case 'prio': S.prio.has(a.dataset.p) ? S.prio.delete(a.dataset.p) : S.prio.add(a.dataset.p); renderAll(); break;
+    case 'stat': S.tab = a.dataset.tab; S.prio.clear(); if (a.dataset.prio) S.prio.add(a.dataset.prio); renderAll(); break;
+    case 'clear': S.tab = 'all'; S.prio.clear(); S.q = ''; renderAll(); break;
+    case 'refresh': S.lastSync = Date.now(); updateSync(); toast('Queue refreshed.'); break;
+    case 'theme':
+      S.theme = S.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = S.theme;
+      try { localStorage.setItem('dai-theme', S.theme); } catch (_) {}
+      renderMap();
+      break;
+    case 'sim-new': simulate(); break;
+    case 'dlg-close': $('#dlg').close(); break;
+    case 'haz': case 'flag': {
+      const arr = act === 'haz' ? i.haz : i.flags, k = a.dataset.k, ix = arr.indexOf(k);
+      ix >= 0 ? arr.splice(ix, 1) : arr.push(k); touch(i); renderAll(); break;
+    }
+    case 'urg': i.urgency = i.urgency === a.dataset.k ? null : a.dataset.k; touch(i); renderAll(); break;
+    case 'ppl-': i.people = Math.max(0, (i.people || 0) - 1); touch(i); renderAll(); break;
+    case 'ppl+': i.people = Math.min(100000, (i.people || 0) + 1); touch(i); renderAll(); break;
+    case 'req-': i.req[a.dataset.t] = Math.max(0, i.req[a.dataset.t] - 1); touch(i); renderAll(); break;
+    case 'req+': i.req[a.dataset.t] = Math.min(MAX_UNITS, i.req[a.dataset.t] + 1); touch(i); renderAll(); break;
+    case 'approve-open': approveFlow(i); break;
+    case 'reject-open': rejectFlow(i); break;
+    case 'resolve-open': resolveFlow(i); break;
+    case 'retry': i.status = 'ANALYZING'; i.manual = false; i.tl.push({ at: Date.now(), who: 'You', text: 'Asked the AI to try again' }); renderAll();
+      setTimeout(() => finishAnalysis(i, { summary: 'Reported gas smell near a busy overbridge with people coughing. Possible gas leak.', haz: ['OTHER'], urgency: 'HIGH', flags: ['HAZMAT'], req: req0({ AMBULANCE: 1, RESCUE_TEAM: 1, MEDICAL_TEAM: 1 }) }), 2500); break;
+    case 'hosp-edit': editingH = a.dataset.id; renderHospitals(); break;
+    case 'hosp-cancel': editingH = null; renderHospitals(); break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target, i = sel();
+  if (t.matches('[data-act="ppl-unknown"]')) { i.people = t.checked ? null : 0; touch(i); renderAll(); }
+  else if (t.dataset.in === 'people') { const v = parseInt(t.value, 10); i.people = isNaN(v) ? 0 : clamp(v, 0, 100000); touch(i); renderAll(); }
+  else if (t.dataset.in && t.dataset.in.startsWith('ov-')) {
+    if (t.dataset.in === 'ov-level') { i.override = t.value ? { level: t.value, reason: i.override ? i.override.reason : '' } : null; if (!t.value) S.openRaise.delete(i.id); else S.openRaise.add(i.id); }
+    else if (i.override) i.override.reason = t.value.trim();
+    touch(i); renderAll();
+  }
+  else if (t.id === 'uf-type') { unitFilter.type = t.value; renderResources(); }
+  else if (t.id === 'uf-status') { unitFilter.status = t.value; renderResources(); }
+  else if (t.dataset.layer) { S.layers[t.dataset.layer] = t.checked; renderMap(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; renderQueue(); } });
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-hid]'); if (!f) return;
+  e.preventDefault();
+  const h = hospById(f.dataset.hid), v = n => parseInt(f.elements[n].value, 10), err = $('#herr');
+  const [avail, total, icuA, icuT] = [v('avail'), v('total'), v('icuA'), v('icuT')];
+  if ([avail, total, icuA, icuT].some(x => isNaN(x) || x < 0)) { err.textContent = 'Enter whole numbers, zero or more.'; return; }
+  if (avail > total) { err.textContent = 'Beds free cannot be more than total beds.'; return; }
+  if (icuA > icuT) { err.textContent = 'ICU free cannot be more than ICU total.'; return; }
+  Object.assign(h, { avail, total, icuA, icuT, upd: Date.now() }); editingH = null;
+  toast(`${h.name} updated.`); renderAll();
+});
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || $('#dlg').open || S.view !== 'incidents') return;
+  if (e.key === 'j' || e.key === 'k') {
+    const list = visibleIncidents(); if (!list.length) return;
+    const ix = list.findIndex(x => x.id === S.selId), n = clamp(ix + (e.key === 'j' ? 1 : -1), 0, list.length - 1);
+    select(list[n].id);
+  }
+});
+
+function updateSync() {
+  const s = Math.floor((Date.now() - S.lastSync) / 1000);
+  const txt = s < 5 ? 'just now' : `${s} s ago`;
+  const a = $('#sync-text'); if (a) a.textContent = `Updated ${txt}`;
+  $('#live-text').textContent = `Live, updated ${txt}`;
+}
+setInterval(() => {
+  $('#clock').textContent = new Date().toLocaleTimeString([], { hour12: false });
+  if (Date.now() - S.lastSync >= 8000) S.lastSync = Date.now();
+  updateSync();
+}, 1000);
+setInterval(() => { renderStrip(); renderQueue(); }, 30000);
+
+try { const t = localStorage.getItem('dai-theme'); if (t) { S.theme = t; document.documentElement.dataset.theme = t; } } catch (_) {}
+$('#clock').textContent = new Date().toLocaleTimeString([], { hour12: false });
+setView('incidents');
+})();
+</script>
+</body>
+</html>

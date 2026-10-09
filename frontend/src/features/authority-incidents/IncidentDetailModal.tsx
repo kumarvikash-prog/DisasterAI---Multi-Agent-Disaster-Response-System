@@ -142,7 +142,10 @@ export function IncidentDetailModal({
 
   const [showAllTimeline, setShowAllTimeline] = useState(false);
 
-  const selectedUnits = incident?.activeRecommendation?.selected_units ?? [];
+  const selectedUnits = useMemo(
+    () => incident?.activeRecommendation?.selected_units ?? [],
+    [incident?.activeRecommendation?.selected_units]
+  );
   const groupedSelectedUnits = useMemo(() => {
     const typeOrder = ["AMBULANCE", "MEDICAL_TEAM", "RESCUE_TEAM", "FIRE_TRUCK"];
     const groups: Record<

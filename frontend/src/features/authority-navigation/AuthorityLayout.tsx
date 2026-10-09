@@ -1,7 +1,7 @@
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuthContext } from "../auth/AuthContext";
 import {
-  ShieldPlusIcon,
   LayoutDashboardIcon,
   ClipboardListIcon,
   MapPinIcon,
@@ -11,12 +11,34 @@ import {
   HistoryIcon,
   SettingsIcon,
   BellIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
 } from "../../shared/components/icons";
 
 export function AuthorityLayout() {
   const { user, logout } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("disasterai_authority_sidebar_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("disasterai_authority_sidebar_collapsed", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -33,17 +55,45 @@ export function AuthorityLayout() {
   return (
     <div className="min-h-dvh w-full flex bg-[#F3F6FA] text-[#172B45] font-sans">
       {/* Desktop Left Sidebar (Screen 3 Reference) */}
-      <aside className="w-64 border-r border-[#DFE6EF] bg-white hidden md:flex flex-col justify-between p-5 shrink-0 min-h-dvh">
-        <div className="space-y-6">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-3 px-2 py-1">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-              <ShieldPlusIcon size={22} />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight block text-[#172B45]">DisasterAI</span>
-              <span className="text-xs text-slate-500 font-medium block -mt-0.5">Response Coordination</span>
-            </div>
+      <aside
+        className={`border-r border-[#DFE6EF] bg-white hidden md:flex flex-col justify-between shrink-0 min-h-dvh transition-all duration-200 ease-in-out ${
+          isSidebarCollapsed
+            ? "w-0 p-0 border-r-0 overflow-hidden opacity-0 pointer-events-none"
+            : "w-64 p-5 opacity-100"
+        }`}
+        aria-hidden={isSidebarCollapsed}
+      >
+        <div className="space-y-6 min-w-[216px]">
+          {/* Brand Logo & Collapse Toggle */}
+          <div className="flex items-center justify-between px-2 py-1">
+            <Link
+              to="/authority"
+              className="flex items-center gap-3 min-w-0 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
+              title="Go to Dashboard"
+            >
+              <img
+                src="/favicon.png"
+                alt="DisasterAI Logo"
+                className="w-9 h-9 object-contain shrink-0 transition-transform group-hover:scale-105"
+              />
+              <div className="min-w-0">
+                <span className="font-bold text-lg tracking-tight block text-[#172B45] group-hover:text-blue-700 transition-colors truncate">
+                  DisasterAI
+                </span>
+                <span className="text-xs text-slate-500 font-medium block -mt-0.5 truncate">
+                  Response Coordination
+                </span>
+              </div>
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 ml-1"
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+            >
+              <PanelLeftCloseIcon size={18} />
+            </button>
           </div>
 
           {/* Navigation Items */}
@@ -172,10 +222,33 @@ export function AuthorityLayout() {
       <div className="flex-1 min-w-0 flex flex-col min-h-dvh">
         {/* Top Header Bar (Screen 3) */}
         <header className="flex items-center justify-between px-4 md:px-8 py-3.5 bg-white/80 backdrop-blur border-b border-[#DFE6EF] sticky top-0 z-20">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="font-semibold text-slate-700">Control Room</span>
-            <span>&gt;</span>
-            <span className="text-blue-700 font-bold">{getSubpageTitle()}</span>
+          <div className="flex items-center gap-3 text-xs text-slate-500 font-medium min-w-0">
+            <Link
+              to="/authority"
+              className="md:hidden flex items-center shrink-0 cursor-pointer"
+              title="Go to Dashboard"
+            >
+              <img
+                src="/favicon.png"
+                alt="DisasterAI Logo"
+                className="w-7 h-7 object-contain"
+              />
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 shadow-2xs transition-colors cursor-pointer shrink-0"
+              title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              id="authority-sidebar-toggle"
+            >
+              {isSidebarCollapsed ? <PanelLeftOpenIcon size={18} /> : <PanelLeftCloseIcon size={18} />}
+            </button>
+            <div className="flex items-center gap-2 truncate">
+              <span className="font-semibold text-slate-700">Control Room</span>
+              <span>&gt;</span>
+              <span className="text-blue-700 font-bold">{getSubpageTitle()}</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-3.5">

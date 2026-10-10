@@ -28,6 +28,16 @@ def test_health_returns_200(client: TestClient) -> None:
     assert "timestamp" in body
 
 
+def test_response_security_headers(client: TestClient) -> None:
+    """Responses must carry security headers including strict-origin-when-cross-origin."""
+    response = client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("x-frame-options") == "DENY"
+    assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert "x-request-id" in response.headers
+
+
 def test_health_head_returns_200(client: TestClient) -> None:
     """HEAD /api/v1/health must respond 200 without opening a database session (UptimeRobot)."""
     with patch("app.core.db.SessionLocal") as mock_session_factory:

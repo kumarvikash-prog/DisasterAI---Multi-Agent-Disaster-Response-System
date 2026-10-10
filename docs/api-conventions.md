@@ -94,6 +94,6 @@ Every API response includes:
 ```
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
-Referrer-Policy: no-referrer
+Referrer-Policy: strict-origin-when-cross-origin
 X-Request-ID: <uuid>
 ```

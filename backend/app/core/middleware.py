@@ -27,7 +27,7 @@ _CSRF_ENFORCED_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
 }
 
 

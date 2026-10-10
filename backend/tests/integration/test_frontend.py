@@ -93,11 +93,12 @@ def test_unknown_api_routes_do_not_return_index_html(mock_client: TestClient) ->
 
 
 def test_root_returns_index_html(mock_client: TestClient) -> None:
-    """GET / must return the React index.html."""
+    """GET / must return the React index.html with appropriate security headers."""
     response = mock_client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
     assert "Mock React App" in response.text
+    assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
 
 
 @pytest.mark.parametrize(

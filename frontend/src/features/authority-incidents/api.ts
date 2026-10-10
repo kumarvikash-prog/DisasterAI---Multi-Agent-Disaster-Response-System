@@ -48,6 +48,11 @@ export const getAuthorityIncidents = async (filters: IncidentListFilters = {}) =
   const incidents = await apiClient.get<AuthorityIncidentApiResponse[]>(`/incidents${suffix}`);
   return incidents.map(normalizeAuthorityIncident);
 };
+
+export const getAuthorityIncidentById = async (id: string): Promise<AuthorityIncident> => {
+  const incident = await apiClient.get<AuthorityIncidentApiResponse>(`/incidents/${id}`);
+  return normalizeAuthorityIncident(incident);
+};
 export const reanalyzeIncident = (id: string) => apiClient.post<{ status: string }>(`/incidents/${id}/reanalyze`);
 export const updateIncidentTriage = async (id: string, payload: TriageUpdatePayload) => {
   const incident = await apiClient.patch<AuthorityIncidentApiResponse>(`/incidents/${id}/triage`, payload);

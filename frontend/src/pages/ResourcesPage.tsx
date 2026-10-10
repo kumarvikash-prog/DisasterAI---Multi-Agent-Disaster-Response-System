@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ResourceSummaryCards,
   ResourceTable,
   useResources,
   useResourceSummary,
+  useResourceAssignments,
   type ResourceFilters,
 } from "../features/resources";
-import styles from "../features/resources/resources.module.css";
 
 export function ResourcesPage() {
   const [filters, setFilters] = useState<ResourceFilters>({});
@@ -23,11 +23,21 @@ export function ResourcesPage() {
     refetch: refetchResources,
   } = useResources(filters);
 
+  const { data: assignmentData } = useResourceAssignments();
+
+  const assignments = useMemo(() => {
+    if (!assignmentData) return undefined;
+    return {
+      ...assignmentData.assignmentsByResourceId,
+      ...assignmentData.assignmentsByCallSign,
+    };
+  }, [assignmentData]);
+
   return (
-    <div className={styles.container}>
+    <div className="w-full flex flex-col gap-6">
       <div>
-        <h1 className={styles.pageTitle}>Emergency Response Fleet</h1>
-        <p className={styles.pageSubtitle}>
+        <h1 className="text-2xl font-bold text-[#172B45] tracking-tight mb-1">Emergency Response Fleet</h1>
+        <p className="text-sm text-slate-500">
           Real-time readiness and deployment status of active first-responder units.
         </p>
       </div>
@@ -44,7 +54,9 @@ export function ResourcesPage() {
         filters={filters}
         onFilterChange={setFilters}
         onRetry={() => void refetchResources()}
+        assignments={assignments}
       />
     </div>
   );
 }
+

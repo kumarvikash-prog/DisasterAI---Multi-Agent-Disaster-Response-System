@@ -13,14 +13,32 @@
 import { useState } from "react";
 import { useSubmitReport } from "../hooks/useCitizenReports";
 import type { ReportResponse } from "../types";
-import styles from "../citizen-reports.module.css";
+import {
+  FlameIcon,
+  CarIcon,
+  WavesIcon,
+  Building2Icon,
+  HeartPulseIcon,
+  EllipsisIcon,
+  SendIcon,
+} from "../../../shared/components/icons";
 
 interface ReportFormProps {
   onSuccess: (report: ReportResponse) => void;
   onCancel: () => void;
+  initialCategory?: string;
 }
 
-export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
+const EMERGENCY_TYPES = [
+  { id: "fire", label: "Fire", icon: FlameIcon },
+  { id: "accident", label: "Road Accident", icon: CarIcon },
+  { id: "flood", label: "Flood", icon: WavesIcon },
+  { id: "collapse", label: "Building Collapse", icon: Building2Icon },
+  { id: "medical", label: "Medical Emergency", icon: HeartPulseIcon },
+  { id: "other", label: "Other", icon: EllipsisIcon },
+] as const;
+
+export function ReportForm({ onSuccess, onCancel, initialCategory }: ReportFormProps) {
   // Stable Idempotency-Key generated once per form instance
   const [idempotencyKey] = useState<string>(() => {
     if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -33,12 +51,22 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
     });
   });
 
+  const [selectedType, setSelectedType] = useState<string>(() => {
+    if (!initialCategory) return "";
+    const matched = EMERGENCY_TYPES.find((t) =>
+      t.label.toLowerCase().includes(initialCategory.toLowerCase()) ||
+      t.id.toLowerCase() === initialCategory.toLowerCase()
+    );
+    return matched ? matched.id : "";
+  });
+
   // Form fields
   const [description, setDescription] = useState("");
   const [peopleCount, setPeopleCount] = useState<string>("");
   const [latitude, setLatitude] = useState<string>("");
   const [longitude, setLongitude] = useState<string>("");
   const [locationText, setLocationText] = useState("");
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
 
   // Geolocation UI states
   const [isLocating, setIsLocating] = useState(false);
@@ -64,6 +92,7 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
         setIsLocating(false);
         setLatitude(pos.coords.latitude.toFixed(6));
         setLongitude(pos.coords.longitude.toFixed(6));
+        setLocationConfirmed(true);
         setErrors((prev) => {
           const next = { ...prev };
           delete next.latitude;
@@ -172,83 +201,72 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
   const descTrimmedLen = description.trim().length;
 
   return (
-    <form className={styles.formCard} onSubmit={handleSubmit} noValidate>
-      <div className={styles.titleArea}>
-        <h2 className={styles.heading}>Report an Emergency</h2>
-        <p className={styles.subheading}>
+    <form className="bg-white border border-[#DFE6EF] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
+      <div>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-[#172B45]">Emergency details</h2>
+          <span className="text-xs text-slate-400 font-medium">* Required</span>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Provide emergency details to alert disaster response authorities.
         </p>
       </div>
 
-      {apiError && <div className={styles.bannerError}>{apiError}</div>}
+      {apiError && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium" role="alert">
+          {apiError}
+        </div>
+      )}
 
-      {/* Description Field */}
-      <div className={styles.formGroup}>
-        <label htmlFor="report-description" className={styles.label}>
-          <span>
-            Emergency Description
-            <span className={styles.requiredStar}>*</span>
-          </span>
-          <span
-            className={
-              descTrimmedLen > 2000 ? styles.charCountOver : styles.charCount
-            }
-          >
-            {descTrimmedLen}/2000
-          </span>
+      {/* Emergency Type Selection */}
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+          Emergency type <span className="text-red-500">*</span>
         </label>
-        <textarea
-          id="report-description"
-          name="description"
-          className={`${styles.textarea} ${errors.description ? styles.inputError : ""}`}
-          placeholder="Describe the situation, hazards observed, immediate dangers, or trapped individuals (min 10 characters)..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          disabled={isPending}
-          required
-        />
-        {errors.description && (
-          <span className={styles.errorText}>{errors.description}</span>
-        )}
-      </div>
-
-      {/* People Affected Field */}
-      <div className={styles.formGroup}>
-        <label htmlFor="report-people-count" className={styles.label}>
-          <span>People Affected / Trapped</span>
-          <span className={styles.optionalBadge}>(Optional)</span>
-        </label>
-        <input
-          id="report-people-count"
-          name="peopleCount"
-          type="number"
-          min="0"
-          max="100000"
-          step="1"
-          className={`${styles.input} ${errors.peopleCount ? styles.inputError : ""}`}
-          placeholder="e.g. 0, 5, 20 (leave empty if unknown)"
-          value={peopleCount}
-          onChange={(e) => setPeopleCount(e.target.value)}
-          disabled={isPending}
-        />
-        {errors.peopleCount && (
-          <span className={styles.errorText}>{errors.peopleCount}</span>
-        )}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          {EMERGENCY_TYPES.map((type) => {
+            const Icon = type.icon;
+            const isSelected = selectedType === type.id;
+            return (
+              <button
+                key={type.id}
+                type="button"
+                onClick={() => setSelectedType(type.id)}
+                className={`flex items-center justify-between p-3 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+                  isSelected
+                    ? "bg-blue-50/80 border-blue-500 text-blue-700 shadow-sm"
+                    : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50/60"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className={isSelected ? "text-blue-600" : "text-slate-500"}>
+                    <Icon size={18} />
+                  </span>
+                  <span>{type.label}</span>
+                </div>
+                <div
+                  className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                    isSelected ? "border-blue-600 bg-blue-600" : "border-slate-300"
+                  }`}
+                >
+                  {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Location Section */}
-      <div className={styles.locationSection}>
-        <div className={styles.locationTopRow}>
-          <label className={styles.label}>
-            <span>
-              Emergency Location
-              <span className={styles.requiredStar}>*</span>
-            </span>
+      <div className="bg-slate-50/70 border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            Emergency location <span className="text-red-500">*</span>
           </label>
           <button
             type="button"
             id="use-my-location-btn"
-            className={styles.geoButton}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold rounded-lg hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-50"
             onClick={handleUseMyLocation}
             disabled={isPending || isLocating}
           >
@@ -256,19 +274,56 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
           </button>
         </div>
 
-        {geoError && <div className={styles.geoError}>{geoError}</div>}
+        {geoError && (
+          <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+            {geoError}
+          </div>
+        )}
 
-        <div className={styles.coordsGrid}>
-          <div className={styles.formGroup}>
-            <label htmlFor="report-latitude" className={styles.label}>
-              Latitude (-90 to 90)<span className={styles.requiredStar}>*</span>
+        {/* Location Text Field */}
+        <div>
+          <input
+            id="report-location-text"
+            name="locationText"
+            type="text"
+            maxLength={300}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFE6EF] bg-white text-[#172B45] text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all disabled:bg-slate-100"
+            placeholder="Enter a street, landmark or area (e.g. Near Central Metro Station)"
+            value={locationText}
+            onChange={(e) => setLocationText(e.target.value)}
+            disabled={isPending}
+          />
+        </div>
+
+        <p className="text-xs text-slate-500 -mt-1">
+          Use GPS with your permission, or enter coordinates manually below.
+        </p>
+
+        {/* Confirmation Checkbox */}
+        <label className="flex items-center gap-2.5 text-xs text-slate-600 cursor-pointer select-none bg-white p-2.5 rounded-lg border border-slate-200">
+          <input
+            type="checkbox"
+            checked={locationConfirmed}
+            onChange={(e) => setLocationConfirmed(e.target.checked)}
+            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          />
+          <span>I confirm this is the emergency location.</span>
+        </label>
+
+        {/* Lat / Long Coordinates Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="report-latitude" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Latitude (-90 to 90)<span className="text-red-500">*</span>
             </label>
             <input
               id="report-latitude"
               name="latitude"
               type="number"
               step="any"
-              className={`${styles.input} ${errors.latitude ? styles.inputError : ""}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+                errors.latitude ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+              }`}
               placeholder="e.g. 23.259933"
               value={latitude}
               onChange={(e) => setLatitude(e.target.value)}
@@ -276,20 +331,22 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
               required
             />
             {errors.latitude && (
-              <span className={styles.errorText}>{errors.latitude}</span>
+              <span className="text-xs text-red-600 font-medium mt-1 block">{errors.latitude}</span>
             )}
           </div>
 
-          <div className={styles.formGroup}>
-            <label htmlFor="report-longitude" className={styles.label}>
-              Longitude (-180 to 180)<span className={styles.requiredStar}>*</span>
+          <div>
+            <label htmlFor="report-longitude" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Longitude (-180 to 180)<span className="text-red-500">*</span>
             </label>
             <input
               id="report-longitude"
               name="longitude"
               type="number"
               step="any"
-              className={`${styles.input} ${errors.longitude ? styles.inputError : ""}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+                errors.longitude ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+              }`}
               placeholder="e.g. 77.412615"
               value={longitude}
               onChange={(e) => setLongitude(e.target.value)}
@@ -297,49 +354,97 @@ export function ReportForm({ onSuccess, onCancel }: ReportFormProps) {
               required
             />
             {errors.longitude && (
-              <span className={styles.errorText}>{errors.longitude}</span>
+              <span className="text-xs text-red-600 font-medium mt-1 block">{errors.longitude}</span>
             )}
           </div>
         </div>
+      </div>
 
-        {/* Location Text Field */}
-        <div className={styles.formGroup}>
-          <label htmlFor="report-location-text" className={styles.label}>
-            <span>Landmark / Address</span>
-            <span className={styles.optionalBadge}>(Optional)</span>
+      {/* Description Field */}
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label htmlFor="report-description" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            What is happening? <span className="text-red-500">*</span>
           </label>
-          <input
-            id="report-location-text"
-            name="locationText"
-            type="text"
-            maxLength={300}
-            className={styles.input}
-            placeholder="e.g. Near Bhopal Junction, Platform 2 entrance"
-            value={locationText}
-            onChange={(e) => setLocationText(e.target.value)}
-            disabled={isPending}
-          />
+          <span className={`text-xs ${descTrimmedLen > 2000 ? "text-red-600 font-bold" : "text-slate-400"}`}>
+            {descTrimmedLen}/2000
+          </span>
         </div>
+        <textarea
+          id="report-description"
+          name="description"
+          className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all min-h-[120px] resize-y disabled:bg-slate-100 ${
+            errors.description ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+          }`}
+          placeholder="Describe the situation, hazards observed, immediate dangers, or trapped individuals (min 10 characters)..."
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          disabled={isPending}
+          required
+        />
+        {errors.description && (
+          <span className="text-xs text-red-600 font-medium mt-1 block">{errors.description}</span>
+        )}
+        <p className="text-xs text-slate-500 mt-1">
+          Useful details help the authority assess the situation and dispatch appropriate units.
+        </p>
+      </div>
+
+      {/* People Affected Field */}
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label htmlFor="report-people-count" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            People affected (approx.)
+          </label>
+          <span className="text-xs text-slate-400 font-normal">(Optional)</span>
+        </div>
+        <input
+          id="report-people-count"
+          name="peopleCount"
+          type="number"
+          min="0"
+          max="100000"
+          step="1"
+          className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-white focus:outline-none focus:ring-2 transition-all disabled:bg-slate-100 ${
+            errors.peopleCount ? "border-red-400 focus:ring-red-400/30" : "border-[#DFE6EF] focus:ring-blue-600"
+          }`}
+          placeholder="e.g. 0, 5, 20 (leave empty if unknown)"
+          value={peopleCount}
+          onChange={(e) => setPeopleCount(e.target.value)}
+          disabled={isPending}
+        />
+        {errors.peopleCount && (
+          <span className="text-xs text-red-600 font-medium mt-1 block">{errors.peopleCount}</span>
+        )}
+        <p className="text-xs text-slate-500 mt-1">
+          An estimate is fine. Minimum 0. Leave empty if unknown.
+        </p>
       </div>
 
       {/* Form Submission Actions */}
-      <div className={styles.formActions}>
-        <button
-          type="button"
-          className={styles.cancelBtn}
-          onClick={onCancel}
-          disabled={isPending}
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          id="report-submit-btn"
-          className={styles.submitBtn}
-          disabled={isPending}
-        >
-          {isPending ? "Submitting Report..." : "Submit Emergency Report"}
-        </button>
+      <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-xs text-slate-400">
+          Submitting sends your report for assessment. It does not confirm dispatch.
+        </p>
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            className="px-4 py-2.5 rounded-xl border border-[#DFE6EF] bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+            onClick={onCancel}
+            disabled={isPending}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            id="report-submit-btn"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50"
+            disabled={isPending}
+          >
+            <SendIcon size={16} />
+            <span>{isPending ? "Submitting Report..." : "Submit Emergency Report"}</span>
+          </button>
+        </div>
       </div>
     </form>
   );

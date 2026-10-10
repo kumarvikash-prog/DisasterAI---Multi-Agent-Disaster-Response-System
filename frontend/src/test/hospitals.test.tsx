@@ -51,6 +51,102 @@ describe("Hospitals components", () => {
     expect(screen.getByText("Edit Capacity")).toBeInTheDocument();
   });
 
+  it("HospitalTable displays warning banner when hospital has 0 available beds", () => {
+    const zeroBedHospital: HospitalPublic[] = [
+      {
+        id: "hosp-zero",
+        name: "Kolar Road Hospital",
+        latitude: 23.18,
+        longitude: 77.42,
+        total_beds: 140,
+        available_beds: 0,
+        icu_total: 12,
+        icu_available: 0,
+        updated_at: "2026-10-06T12:00:00Z",
+        updated_by: "auth-1",
+      },
+    ];
+
+    renderWithClient(
+      <HospitalTable
+        hospitals={zeroBedHospital}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Kolar Road Hospital")).toBeInTheDocument();
+    expect(screen.getByText("No beds free. Excluded from dispatch")).toBeInTheDocument();
+    expect(screen.getAllByText("0")).toHaveLength(2);
+  });
+
+  it("HospitalTable displays ICU exhausted banner when ICU beds are 0 but general beds available", () => {
+    const icuExhaustedHospital: HospitalPublic[] = [
+      {
+        id: "hosp-icu-zero",
+        name: "City Trauma Centre With Very Long Distinctive Facility Name That Wraps Naturally",
+        latitude: 23.25,
+        longitude: 77.41,
+        total_beds: 150,
+        available_beds: 20,
+        icu_total: 15,
+        icu_available: 0,
+        updated_at: "2026-10-06T12:00:00Z",
+        updated_by: "auth-2",
+      },
+    ];
+
+    renderWithClient(
+      <HospitalTable
+        hospitals={icuExhaustedHospital}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/City Trauma Centre/i)).toBeInTheDocument();
+    expect(screen.getByText("ICU capacity exhausted")).toBeInTheDocument();
+    expect(screen.queryByText("No beds free. Excluded from dispatch")).not.toBeInTheDocument();
+
+    const progressBars = screen.getAllByRole("progressbar");
+    expect(progressBars).toHaveLength(2);
+    expect(progressBars[0]).toHaveAttribute("aria-valuenow", "20");
+    expect(progressBars[0]).toHaveAttribute("aria-valuemax", "150");
+    expect(progressBars[1]).toHaveAttribute("aria-valuenow", "0");
+    expect(progressBars[1]).toHaveAttribute("aria-valuemax", "15");
+  });
+
+  it("HospitalTable safely handles zero total beds without division error", () => {
+    const zeroCapacityHospital: HospitalPublic[] = [
+      {
+        id: "hosp-empty",
+        name: "Temporary Triage Station",
+        latitude: 23.20,
+        longitude: 77.40,
+        total_beds: 0,
+        available_beds: 0,
+        icu_total: 0,
+        icu_available: 0,
+        updated_at: "2026-10-06T12:00:00Z",
+        updated_by: null,
+      },
+    ];
+
+    renderWithClient(
+      <HospitalTable
+        hospitals={zeroCapacityHospital}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Temporary Triage Station")).toBeInTheDocument();
+    expect(screen.getByText("No beds free. Excluded from dispatch")).toBeInTheDocument();
+  });
+
   it("HospitalEditModal prevents submission when available beds exceed total beds", async () => {
     const updateSpy = vi.spyOn(hospitalsApi, "updateAvailability");
 

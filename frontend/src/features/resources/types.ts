@@ -15,6 +15,13 @@ export interface ResourcePublic {
   status: ResourceStatus;
   created_at: string;
   updated_at: string;
+  assigned_incident_id?: string | null;
+  assigned_incident_code?: string | null;
+}
+
+export interface ResourceAssignmentInfo {
+  incidentId: string;
+  incidentCode: string;
 }
 
 export interface ResourceTypeCount {

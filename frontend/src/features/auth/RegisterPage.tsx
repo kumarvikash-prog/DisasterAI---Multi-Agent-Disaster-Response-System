@@ -12,7 +12,6 @@ import { authApi } from "../../shared/api/auth";
 import { ApiRequestError } from "../../shared/api/client";
 import { useAuthContext } from "./AuthContext";
 import { registerSchema, type RegisterFormValues } from "./schemas";
-import styles from "./auth.module.css";
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -74,105 +73,127 @@ export function RegisterPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.container}>
-        <div className={styles.heroSection}>
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF7F5] p-4 sm:p-6 lg:p-8 font-sans selection:bg-blue-600 selection:text-white">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-[#DFE6EF] p-6 sm:p-8">
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 mb-6">
           <img
             src="/favicon.png"
-            alt="DisasterAI Emergency Response System"
-            className={styles.heroEmblem}
+            alt="DisasterAI Logo"
+            className="w-10 h-10 object-contain shrink-0"
           />
+          <div>
+            <span className="font-extrabold text-lg tracking-tight text-[#172B45] block">
+              DisasterAI
+            </span>
+            <span className="text-xs text-slate-500 font-medium tracking-wide block">
+              Autonomous Emergency Response Platform
+            </span>
+          </div>
         </div>
 
-        <div className={styles.card}>
-          <div className={styles.logo}>
-            <img src="/favicon.png" alt="DisasterAI logo" className={styles.logoImg} />
-          </div>
-          <h1 className={styles.title}>Create your account</h1>
-        <p className={styles.subtitle}>Report emergencies and track their status.</p>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-[#172B45] tracking-tight">Create your account</h1>
+          <p className="text-sm text-slate-500 mt-1">Report emergencies and track their status.</p>
+        </div>
 
+        {/* Server waking notice */}
         {isWaking && (
-          <div className={styles.banner} data-variant="info">
-            ⏳ Waking the server… this may take up to 60 seconds.
+          <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium flex items-center gap-2">
+            <span>⏳ Waking the server… this may take up to 60 seconds.</span>
           </div>
         )}
+
+        {/* Cookie warning banner */}
         {cookiesBlocked && (
-          <div className={styles.banner} data-variant="error">
-            Your browser is blocking cookies. Auth requires cookies — please check your privacy
-            settings.
+          <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+            Your browser is blocking cookies. Auth requires cookies — please check your privacy settings.
           </div>
         )}
+
+        {/* Server error banner */}
         {serverError && (
-          <div className={styles.banner} data-variant="error">
+          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
             {serverError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className={styles.form}>
-          <div className={styles.field}>
-            <label htmlFor="register-name" className={styles.label}>
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+          <div>
+            <label htmlFor="register-name" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               Full name
             </label>
             <input
               id="register-name"
               type="text"
               autoComplete="name"
-              className={styles.input}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
+                errors.name
+                  ? "border-red-400 focus:ring-red-400/30"
+                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
+              }`}
               data-invalid={!!errors.name}
               {...register("name")}
             />
-            {errors.name && <p className={styles.fieldError}>{errors.name.message}</p>}
+            {errors.name && <p className="text-xs text-red-600 font-medium mt-1">{errors.name.message}</p>}
           </div>
 
-          <div className={styles.field}>
-            <label htmlFor="register-email" className={styles.label}>
+          <div>
+            <label htmlFor="register-email" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               Email
             </label>
             <input
               id="register-email"
               type="email"
               autoComplete="email"
-              className={styles.input}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
+                errors.email
+                  ? "border-red-400 focus:ring-red-400/30"
+                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
+              }`}
               data-invalid={!!errors.email}
               {...register("email")}
             />
-            {errors.email && <p className={styles.fieldError}>{errors.email.message}</p>}
+            {errors.email && <p className="text-xs text-red-600 font-medium mt-1">{errors.email.message}</p>}
           </div>
 
-          <div className={styles.field}>
-            <label htmlFor="register-password" className={styles.label}>
+          <div>
+            <label htmlFor="register-password" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               Password
             </label>
             <input
               id="register-password"
               type="password"
               autoComplete="new-password"
-              className={styles.input}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
+                errors.password
+                  ? "border-red-400 focus:ring-red-400/30"
+                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
+              }`}
               data-invalid={!!errors.password}
               {...register("password")}
             />
-            {errors.password && <p className={styles.fieldError}>{errors.password.message}</p>}
-            <p className={styles.hint}>At least 8 characters.</p>
+            {errors.password && <p className="text-xs text-red-600 font-medium mt-1">{errors.password.message}</p>}
+            <p className="text-xs text-slate-400 mt-1">At least 8 characters.</p>
           </div>
 
           <button
             id="register-submit"
             type="submit"
-            className={styles.submitBtn}
+            className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:pointer-events-none transition-all flex items-center justify-center gap-2"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Creating account…" : "Create account"}
           </button>
         </form>
 
-        <p className={styles.switchLink}>
+        <p className="text-center text-sm text-slate-500 mt-6">
           Already have an account?{" "}
-          <Link to="/login" id="go-to-login">
+          <Link to="/login" id="go-to-login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
             Sign in
           </Link>
         </p>
       </div>
     </div>
-  </div>
-);
+  );
 }

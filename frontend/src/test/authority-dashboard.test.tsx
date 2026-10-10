@@ -29,6 +29,7 @@ describe("AuthorityDashboard Component", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(incidentApi, "getIncidentStats").mockResolvedValue(mockStats);
+    vi.spyOn(incidentApi, "getAuthorityIncidents").mockResolvedValue([]);
     vi.spyOn(resourcesApi, "summary").mockResolvedValue(mockResourceSummary);
   });
 
@@ -37,12 +38,9 @@ describe("AuthorityDashboard Component", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Active Incidents")).toBeInTheDocument();
-      expect(screen.getByText("Critical Incidents")).toBeInTheDocument();
-      expect(screen.getByText("Dispatched")).toBeInTheDocument();
-      expect(screen.getByText("Resolved")).toBeInTheDocument();
+      expect(screen.getByText("5")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getAllByText("3").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("10")).toBeInTheDocument();

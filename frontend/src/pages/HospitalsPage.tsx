@@ -1,5 +1,4 @@
 import { HospitalTable, useHospitals } from "../features/hospitals";
-import styles from "../features/hospitals/hospitals.module.css";
 
 export function HospitalsPage() {
   const {
@@ -10,14 +9,12 @@ export function HospitalsPage() {
   } = useHospitals();
 
   return (
-    <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <div>
-          <h1 className={styles.pageTitle}>Designated Medical Facilities</h1>
-          <p className={styles.pageSubtitle}>
-            Real-time bed availability and critical care capacity management across regional facilities.
-          </p>
-        </div>
+    <div className="w-full flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#172B45] tracking-tight mb-1">Hospitals</h1>
+        <p className="text-sm text-slate-500">
+          Keep bed counts current. Dispatch suggestions only use hospitals with at least one free bed.
+        </p>
       </div>
 
       <HospitalTable
@@ -29,3 +26,4 @@ export function HospitalsPage() {
     </div>
   );
 }
+

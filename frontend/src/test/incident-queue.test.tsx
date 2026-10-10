@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { IncidentQueue } from "../features/authority-incidents/IncidentQueue";
 import { IncidentDetailModal } from "../features/authority-incidents/IncidentDetailModal";
@@ -152,7 +153,7 @@ describe("IncidentQueue Component", () => {
       />
     );
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("region")).toBeInTheDocument();
     expect(screen.getAllByText(/Recommended Units/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Fire Truck/i)).toBeInTheDocument();
   });
@@ -336,6 +337,57 @@ describe("IncidentQueue Component", () => {
     await waitFor(() => expect(onApprove).toHaveBeenCalledWith(incident));
   });
 
+  it("displays resource counts breakdown by type alongside unit call signs in the dispatch confirmation dialog", () => {
+    const incident = {
+      ...mockIncidents[2],
+      needs_manual_review: false,
+      activeRecommendation: {
+        id: "rec-multi",
+        status: "ACTIVE",
+        requested: { ambulance: 2, rescue_team: 1, medical_team: 1 },
+        selected_units: [
+          { id: "u-1", type: "AMBULANCE", call_sign: "AMB-11", distance_km: 1.5, eta_minutes: 5, estimate: true },
+          { id: "u-2", type: "AMBULANCE", call_sign: "AMB-12", distance_km: 2.1, eta_minutes: 7, estimate: true },
+          { id: "u-3", type: "RESCUE_TEAM", call_sign: "RT-01", distance_km: 3.0, eta_minutes: 10, estimate: true },
+          { id: "u-4", type: "MEDICAL_TEAM", call_sign: "MT-02", distance_km: 4.2, eta_minutes: 12, estimate: true },
+        ],
+        shortfalls: {},
+        warnings: [],
+        hospital: { id: "h-1", name: "West End Trauma Centre", distance_km: 3.5, available_beds: 12 },
+        rationale: "Dispatch plan for multiple units.",
+        source: "AI" as const,
+        created_at: new Date().toISOString(),
+      },
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incident}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+        onApprove={async () => true}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Approve & Dispatch/i }));
+    const dialog = screen.getByRole("alertdialog", { name: /Approve and dispatch/i });
+    expect(dialog).toBeInTheDocument();
+
+    expect(within(dialog).getByText(/4 units total/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/2 Ambulances/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Rescue Team/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Medical Team/i)).toBeInTheDocument();
+
+    expect(within(dialog).getByText(/AMB-11, AMB-12/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/RT-01/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/MT-02/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/West End Trauma Centre/i)).toBeInTheDocument();
+  });
+
   it("collects an optional rejection reason within the documented limit", async () => {
     const onReject = vi.fn().mockResolvedValue(true);
     const incident = { ...mockIncidents[2], needs_manual_review: false };
@@ -405,6 +457,43 @@ describe("IncidentQueue Component", () => {
     expect(timelineItems[0]).toHaveTextContent("Incident Resolved");
     expect(timelineItems[1]).toHaveTextContent("Incident Approved");
     expect(timelineItems[2]).toHaveTextContent("Incident Submitted");
+  });
+
+  it("limits activity timeline to 10 events by default and expands on Show all click", () => {
+    const fifteenEvents = Array.from({ length: 15 }, (_, i) => ({
+      action: `EVENT_${i + 1}`,
+      actor_type: "SYSTEM",
+      occurred_at: `2026-10-08T10:${String(i).padStart(2, "0")}:00Z`,
+      details: {},
+    }));
+
+    const incidentWith15Events: AuthorityIncident = {
+      ...mockIncidents[0],
+      timeline: fifteenEvents,
+    };
+
+    render(
+      <IncidentDetailModal
+        incident={incidentWith15Events}
+        onClose={() => {}}
+        onRetry={async () => {}}
+        isRetrying={false}
+        onSaveTriage={async () => {}}
+        isSaving={false}
+        validationError=""
+      />,
+    );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    const toggleBtn = screen.getByRole("button", { name: /Show all/i });
+    expect(toggleBtn).toBeInTheDocument();
+
+    fireEvent.click(toggleBtn);
+    expect(screen.getAllByRole("listitem")).toHaveLength(15);
+    expect(screen.getByRole("button", { name: /Show last 10/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Show last 10/i }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
   });
 
   it("displays rejection reason inside INCIDENT_REJECTED timeline event and decision box", () => {
@@ -524,5 +613,20 @@ describe("IncidentQueue Component", () => {
     expect(within(assignedList).getByText("FIRE-02")).toBeInTheDocument();
     expect(within(assignedList).getByText(/Fire Truck/i)).toBeInTheDocument();
     expect(within(assignedList).getByText("(Released)")).toBeInTheDocument();
+  });
+
+  it("automatically selects incident and opens inspector when ?incident=... is in the URL", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+
+    render(
+      <MemoryRouter initialEntries={["/authority/incidents?incident=INC-000002"]}>
+        <IncidentQueue />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("INC-000002").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText("AI Situation Summary")).toBeInTheDocument();
+    });
   });
 });

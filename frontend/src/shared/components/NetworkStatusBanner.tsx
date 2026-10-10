@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import styles from "./network-banner.module.css";
 
 export function NetworkStatusBanner() {
   const [isOffline, setIsOffline] = useState(
@@ -46,18 +45,18 @@ export function NetworkStatusBanner() {
   }
 
   return (
-    <div className={styles.bannerWrapper} role="status" aria-live="polite">
+    <div className="fixed top-0 left-0 right-0 z-50 flex flex-col pointer-events-none" role="status" aria-live="polite">
       {isOffline && !isDismissedOffline && (
-        <div className={`${styles.banner} ${styles.offlineBanner}`}>
-          <span className={styles.icon} aria-hidden="true">
+        <div className="pointer-events-auto flex items-center justify-center gap-3 px-4 py-2 text-sm font-medium shadow-md bg-red-800 text-red-100 border-b border-red-600 transition-all">
+          <span className="text-base shrink-0" aria-hidden="true">
             📡
           </span>
-          <span className={styles.text}>
+          <span className="grow text-center">
             You are currently offline. Network requests may fail until your connection is restored.
           </span>
           <button
             type="button"
-            className={styles.dismissBtn}
+            className="bg-transparent text-inherit text-base cursor-pointer p-1 opacity-80 hover:opacity-100 hover:bg-white/10 rounded transition-all"
             onClick={() => setIsDismissedOffline(true)}
             aria-label="Dismiss offline banner"
           >
@@ -67,11 +66,11 @@ export function NetworkStatusBanner() {
       )}
 
       {isWaking && !isOffline && (
-        <div className={`${styles.banner} ${styles.wakingBanner}`}>
-          <span className={styles.icon} aria-hidden="true">
+        <div className="pointer-events-auto flex items-center justify-center gap-3 px-4 py-2 text-sm font-medium shadow-md bg-blue-900 text-blue-100 border-b border-blue-600 transition-all">
+          <span className="text-base shrink-0" aria-hidden="true">
             ⏳
           </span>
-          <span className={styles.text}>
+          <span className="grow text-center">
             {wakingMsg || "Waking the server… this may take up to 60 seconds on cold start."}
           </span>
         </div>
@@ -79,3 +78,4 @@ export function NetworkStatusBanner() {
     </div>
   );
 }
+

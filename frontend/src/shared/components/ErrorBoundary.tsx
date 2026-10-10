@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import styles from "./error-boundary.module.css";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -41,26 +40,26 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       return (
-        <div className={styles.container} role="alert">
-          <div className={styles.card}>
-            <div className={styles.icon} aria-hidden="true">
+        <div className="min-h-screen flex items-center justify-center p-6 bg-slate-900 text-slate-100 font-sans" role="alert">
+          <div className="max-w-md w-full bg-slate-800/90 border border-slate-700 rounded-2xl p-8 shadow-2xl text-center backdrop-blur-sm">
+            <div className="text-5xl mb-4 inline-block" aria-hidden="true">
               ⚠️
             </div>
-            <h1 className={styles.title}>Something went wrong</h1>
-            <p className={styles.message}>
+            <h1 className="text-2xl font-bold text-white mb-2">Something went wrong</h1>
+            <p className="text-sm text-slate-300 leading-relaxed mb-6">
               An unexpected error occurred while displaying this page. Our emergency coordination system remains operational.
             </p>
-            <div className={styles.actions}>
+            <div className="flex gap-3 justify-center flex-wrap">
               <button
                 type="button"
-                className={styles.primaryBtn}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-2.5 px-5 rounded-xl transition-colors shadow-sm"
                 onClick={this.handleReload}
               >
                 Reload Page
               </button>
               <button
                 type="button"
-                className={styles.secondaryBtn}
+                className="bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 font-medium text-sm py-2.5 px-5 rounded-xl transition-colors"
                 onClick={this.handleGoHome}
               >
                 Return to Home
@@ -74,3 +73,4 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return this.props.children;
   }
 }
+

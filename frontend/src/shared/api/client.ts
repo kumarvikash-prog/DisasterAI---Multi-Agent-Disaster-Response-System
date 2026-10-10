@@ -90,7 +90,7 @@ async function request<T>(
     triggeredWake = true;
     _activeWakingRequests += 1;
     notifyServerWaking(true);
-  }, 3500);
+  }, 8000);
 
   try {
     const response = await fetch(`${BASE}${path}`, {

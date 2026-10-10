@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -418,4 +418,158 @@ def test_incident_stats_endpoint(
     assert data["critical"] == 1
     assert data["dispatched"] == 1
     assert data["resolved"] == 1
+
+
+def test_authority_list_pagination_filters_and_ordering(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    incidents = []
+    configs = [
+        ("INC-PAGE-1", 90.0, ["FIRE"], IncidentStatus.PENDING_REVIEW.value),
+        ("INC-PAGE-2", 80.0, ["FLOOD"], IncidentStatus.PENDING_REVIEW.value),
+        ("INC-PAGE-3", 70.0, ["FIRE"], IncidentStatus.DISPATCHED.value),
+        ("INC-PAGE-4", 60.0, ["FLOOD"], IncidentStatus.PENDING_REVIEW.value),
+        ("INC-PAGE-5", 50.0, ["FIRE"], IncidentStatus.PENDING_REVIEW.value),
+    ]
+    for code, score, hazards, status in configs:
+        inc = create_incident(
+            db_session,
+            code=code,
+            latitude=23.2,
+            longitude=77.4,
+            status=status,
+            hazard_types=hazards,
+        )
+        inc.priority_score = score
+        create_report(
+            db_session,
+            incident_id=inc.id,
+            user_id=authority.id,
+            description=f"Report description for {code}",
+            latitude=23.2,
+            longitude=77.4,
+            people_count=1,
+            idempotency_key=uuid.uuid4(),
+        )
+        incidents.append(inc)
+    db_session.commit()
+
+    page1 = api_client.get("/api/v1/incidents?limit=2&offset=0", cookies=_cookie(authority)).json()
+    assert len(page1) == 2
+    assert page1[0]["code"] == "INC-PAGE-1"
+    assert page1[1]["code"] == "INC-PAGE-2"
+    assert page1[0]["description"] == "Report description for INC-PAGE-1"
+    assert "recommendation" not in page1[0]
+    assert "timeline" not in page1[0]
+
+    page2 = api_client.get("/api/v1/incidents?limit=2&offset=2", cookies=_cookie(authority)).json()
+    assert len(page2) == 2
+    assert page2[0]["code"] == "INC-PAGE-3"
+    assert page2[1]["code"] == "INC-PAGE-4"
+
+    page3 = api_client.get("/api/v1/incidents?limit=2&offset=4", cookies=_cookie(authority)).json()
+    assert len(page3) == 1
+    assert page3[0]["code"] == "INC-PAGE-5"
+
+    floods = api_client.get("/api/v1/incidents?hazard=FLOOD", cookies=_cookie(authority)).json()
+    assert len(floods) == 2
+    assert {item["code"] for item in floods} == {"INC-PAGE-2", "INC-PAGE-4"}
+
+    dispatched = api_client.get("/api/v1/incidents?status=DISPATCHED", cookies=_cookie(authority)).json()
+    assert len(dispatched) == 1
+    assert dispatched[0]["code"] == "INC-PAGE-3"
+
+
+def test_authority_list_query_count_does_not_scale_with_incident_count(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    for i in range(8):
+        inc = create_incident(
+            db_session,
+            code=f"INC-SCALE-{i}",
+            latitude=23.2,
+            longitude=77.4,
+            status=IncidentStatus.PENDING_REVIEW.value,
+            hazard_types=["FIRE"],
+        )
+        create_report(
+            db_session,
+            incident_id=inc.id,
+            user_id=authority.id,
+            description=f"Description {i}",
+            latitude=23.2,
+            longitude=77.4,
+            people_count=1,
+            idempotency_key=uuid.uuid4(),
+        )
+        create_recommendation(
+            db_session,
+            incident_id=inc.id,
+            plan={"selected_units": []},
+            requested={"fire_truck": 1},
+            rationale="Automated triage recommendation.",
+            source="AI",
+        )
+    db_session.commit()
+
+    query_count = 0
+
+    def query_listener(conn, cursor, statement, parameters, context, executemany):
+        nonlocal query_count
+        # Ignore savepoint and transaction control if any
+        if not statement.strip().upper().startswith(("PRAGMA", "BEGIN", "COMMIT", "ROLLBACK")):
+            query_count += 1
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", query_listener)
+    try:
+        response = api_client.get("/api/v1/incidents?limit=8", cookies=_cookie(authority))
+        assert response.status_code == 200
+        assert len(response.json()) == 8
+        # Verifies O(1) query complexity: 1 auth lookup + 1 joinedload incident query
+        assert query_count <= 2
+    finally:
+        event.remove(engine, "before_cursor_execute", query_listener)
+
+
+def test_authority_incident_detail_preserves_full_modal_fields(
+    api_client: TestClient, db_session: Session, authority: User
+) -> None:
+    from app.modules.ai.models import AIAnalysis
+
+    inc = _pending(db_session, authority, code="INC-DETAIL-001")
+    resource = db_session.execute(select(Resource)).scalar_one()
+    create_recommendation(
+        db_session,
+        incident_id=inc.id,
+        plan={"selected_units": [{"id": str(resource.id), "call_sign": resource.call_sign}]},
+        requested={"fire_truck": 1},
+        rationale="Detailed action plan.",
+        source="AI",
+    )
+    analysis = AIAnalysis(
+        incident_id=inc.id,
+        status="SUCCESS",
+        provider="gemini",
+        model="gemini-1.5-flash",
+        prompt_version="1.0",
+        input_snapshot={},
+        output={},
+    )
+    db_session.add(analysis)
+    db_session.commit()
+
+    detail_resp = api_client.get(f"/api/v1/incidents/{inc.id}", cookies=_cookie(authority))
+    assert detail_resp.status_code == 200
+    detail = detail_resp.json()
+
+    assert detail["id"] == str(inc.id)
+    assert detail["code"] == "INC-DETAIL-001"
+    assert detail["status"] == IncidentStatus.PENDING_REVIEW.value
+    assert detail["recommendation"] is not None
+    assert detail["recommendation"]["rationale"] == "Detailed action plan."
+    assert "timeline" in detail
+    assert "assigned_resources" in detail
+    assert detail["analysis_status"] == "SUCCESS"
+
 

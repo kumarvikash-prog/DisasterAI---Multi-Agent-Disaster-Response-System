@@ -3,7 +3,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { getAuthorityIncidents } from "../../authority-incidents/api";
+import { getAuthorityIncidentById, getAuthorityIncidents } from "../../authority-incidents/api";
 import { resourcesApi } from "../api";
 import type { ResourceAssignmentInfo, ResourceFilters, ResourcePublic, ResourceSummaryResponse } from "../types";
 
@@ -38,11 +38,14 @@ export function useResourceAssignments() {
     queryKey: resourceQueryKeys.assignments(),
     queryFn: async () => {
       const dispatched = await getAuthorityIncidents({ status: "DISPATCHED" });
+      const detailedIncidents = await Promise.all(
+        dispatched.map((inc) => getAuthorityIncidentById(inc.id).catch(() => null))
+      );
       const assignmentsByResourceId: Record<string, ResourceAssignmentInfo> = {};
       const assignmentsByCallSign: Record<string, ResourceAssignmentInfo> = {};
 
-      for (const incident of dispatched) {
-        if (!incident.assigned_resources) continue;
+      for (const incident of detailedIncidents) {
+        if (!incident || !incident.assigned_resources) continue;
         for (const res of incident.assigned_resources) {
           if (res.status === "ACTIVE") {
             const assignmentInfo: ResourceAssignmentInfo = {

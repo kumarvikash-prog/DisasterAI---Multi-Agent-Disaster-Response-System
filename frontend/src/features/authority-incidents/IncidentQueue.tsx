@@ -83,13 +83,22 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   const [newIncidentIds, setNewIncidentIds] = useState<Set<string>>(new Set());
   const prevIdsRef = useRef<Set<string>>(new Set());
 
-  const handleSelectIncident = (incident: AuthorityIncident) => {
+  const handleSelectIncident = async (incident: AuthorityIncident) => {
     setSelectedIncident(incident);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("incident", incident.code);
       return next;
     });
+    // Ensure full detail including recommendation, assigned resources, and timeline is loaded
+    if (!incident.activeRecommendation && (!incident.timeline || incident.timeline.length === 0)) {
+      try {
+        const full = await getAuthorityIncidentById(incident.id);
+        setSelectedIncident(full);
+      } catch {
+        // Keep baseline item on fetch failure
+      }
+    }
   };
 
   const handleCloseInspector = () => {
@@ -113,7 +122,12 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
 
     if (found) {
       setSelectedIncident(found);
-    } else {
+      if (!found.activeRecommendation && (!found.timeline || found.timeline.length === 0)) {
+        void getAuthorityIncidentById(found.id).then((full) => {
+          setSelectedIncident(full);
+        }).catch(() => {});
+      }
+    } else if (!isLoading) {
       let isMounted = true;
       const fetchTarget = async () => {
         try {
@@ -127,7 +141,10 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             const all = await getAuthorityIncidents({ limit: 100 });
             const matched = all.find((i) => i.code.toLowerCase() === target);
             if (isMounted && matched) {
-              setSelectedIncident(matched);
+              const fullMatched = await getAuthorityIncidentById(matched.id).catch(() => matched);
+              if (isMounted) {
+                setSelectedIncident(fullMatched);
+              }
             }
           }
         } catch {
@@ -139,7 +156,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
         isMounted = false;
       };
     }
-  }, [incidentQueryParam, incidents]);
+  }, [incidentQueryParam, incidents, isLoading]);
 
   const setTab = (newTab: FilterTab) => {
     setSearchParams((prev) => {
@@ -220,10 +237,15 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   }, [tab, priorityFilter, hazardFilter, page]);
 
   const refreshSelectedIncident = useCallback(async () => {
-    const refreshed = await load(false);
-    if (refreshed && selectedIncident) {
-      setSelectedIncident(refreshed.find((item) => item.id === selectedIncident.id) ?? null);
+    if (selectedIncident) {
+      try {
+        const full = await getAuthorityIncidentById(selectedIncident.id);
+        setSelectedIncident(full);
+      } catch {
+        // Fallback
+      }
     }
+    await load(false);
     setLifecycleError("");
   }, [load, selectedIncident]);
 
@@ -502,7 +524,13 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             <span>Total Incidents</span>
             <span className="text-base">📋</span>
           </div>
-          <div className="text-3xl font-extrabold text-[#172B45] font-mono leading-tight">{metrics.total}</div>
+          <div className="text-3xl font-extrabold text-[#172B45] font-mono leading-tight">
+            {isLoading && incidents.length === 0 ? (
+              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
+            ) : (
+              metrics.total
+            )}
+          </div>
           <div className="text-xs text-slate-500">Reported emergencies</div>
         </div>
 
@@ -512,7 +540,11 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             <span className="text-base">⏳</span>
           </div>
           <div className="text-3xl font-extrabold text-indigo-500 font-mono leading-tight">
-            {metrics.analyzing}
+            {isLoading && incidents.length === 0 ? (
+              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
+            ) : (
+              metrics.analyzing
+            )}
           </div>
           <div className="text-xs text-slate-500">Active model extraction</div>
         </div>
@@ -523,7 +555,11 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             <span className="text-base">⚡</span>
           </div>
           <div className="text-3xl font-extrabold text-amber-500 font-mono leading-tight">
-            {metrics.pendingReview}
+            {isLoading && incidents.length === 0 ? (
+              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
+            ) : (
+              metrics.pendingReview
+            )}
           </div>
           <div className="text-xs text-slate-500">Awaiting dispatch review</div>
         </div>
@@ -536,7 +572,11 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
           <div
             className={`text-3xl font-extrabold font-mono leading-tight ${metrics.manualReview > 0 ? "text-red-500" : "text-slate-400"}`}
           >
-            {metrics.manualReview}
+            {isLoading && incidents.length === 0 ? (
+              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
+            ) : (
+              metrics.manualReview
+            )}
           </div>
           <div className="text-xs text-slate-500">Fallback intervention needed</div>
         </div>
@@ -681,7 +721,15 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
               </span>
             </div>
 
-            {incidents.length === 0 ? (
+            {isLoading && incidents.length === 0 ? (
+              <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+                <div className="w-8 h-8 border-2 border-[#245BD7] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <div className="text-base font-bold text-[#172B45]">Loading incident queue...</div>
+                <p className="text-xs sm:text-sm text-slate-500 max-w-md m-0">
+                  Retrieving real-time incident reports and triage data.
+                </p>
+              </div>
+            ) : incidents.length === 0 ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
                 <div className="text-3xl">🛡️</div>
                 <div className="text-base font-bold text-[#172B45]">No incidents reported yet.</div>

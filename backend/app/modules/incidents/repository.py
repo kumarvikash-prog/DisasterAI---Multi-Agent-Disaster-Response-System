@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import case, func, select, text, update
+from sqlalchemy import any_, case, cast, func, literal, select, text, update, String
 from sqlalchemy.orm import Session, joinedload
 
 from app.modules.incidents.models import Incident, Report
@@ -90,7 +90,13 @@ def get_incident_by_code(db: Session, code: str) -> Incident | None:
 
 
 def list_incidents_for_authority(
-    db: Session, *, status: str | None = None, priority: str | None = None
+    db: Session,
+    *,
+    status: str | None = None,
+    priority: str | None = None,
+    hazard: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
 ) -> Sequence[Incident]:
     """Return the authority queue with report data loaded for safe presentation."""
     effective_priority = func.coalesce(Incident.priority_override_level, Incident.priority_level)
@@ -104,12 +110,20 @@ def list_incidents_for_authority(
     stmt = (
         select(Incident)
         .options(joinedload(Incident.reports))
-        .order_by(priority_rank.desc(), Incident.created_at.asc())
+        .order_by(priority_rank.desc(), Incident.created_at.asc(), Incident.id.asc())
     )
     if status is not None:
         stmt = stmt.where(Incident.status == status)
     if priority is not None:
         stmt = stmt.where(effective_priority == priority)
+    if hazard is not None:
+        # PostgreSQL supports native ANY() on array, SQLite uses string cast
+        dialect_name = db.get_bind().dialect.name
+        if dialect_name == "postgresql":
+            stmt = stmt.where(literal(hazard) == any_(Incident.hazard_types))
+        else:
+            stmt = stmt.where(cast(Incident.hazard_types, String).like(f'%"{hazard}"%'))
+    stmt = stmt.offset(offset).limit(limit)
     return db.execute(stmt).unique().scalars().all()
 
 

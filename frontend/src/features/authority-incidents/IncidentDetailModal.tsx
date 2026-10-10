@@ -308,12 +308,6 @@ export function IncidentDetailModal({
       </div>
 
       <div className="p-5 flex flex-col gap-4 overflow-y-auto flex-1 min-h-0 bg-white">
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 flex items-start gap-2.5 leading-relaxed">
-          <span className="text-base shrink-0">🛡️</span>
-          <div>
-            <strong>Advisory Notice:</strong> All AI triage data, hazard classifications, and recommended units are advisory. Authority review is mandatory prior to dispatch.
-          </div>
-        </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50/80 p-3.5 rounded-xl border border-[#DFE6EF]">
           <div className="flex flex-col gap-1">

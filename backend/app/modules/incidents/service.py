@@ -25,6 +25,7 @@ from app.modules.incidents.repository import (
 )
 from app.modules.incidents.schemas import (
     AuthorityAssignedResourceResponse,
+    AuthorityIncidentListItemResponse,
     AuthorityIncidentResponse,
     AuthorityRecommendationResponse,
     AuthorityTimelineEntry,
@@ -123,10 +124,10 @@ def get_citizen_report(db: Session, report_id: uuid.UUID, user_id: uuid.UUID) ->
     return build_report_response(report, db)
 
 
-def build_authority_incident_response(incident: Incident) -> AuthorityIncidentResponse:
-    """Convert one incident without exposing report identity or AI provider data."""
+def build_authority_incident_list_item(incident: Incident) -> AuthorityIncidentListItemResponse:
+    """Convert one incident for lightweight queue presentation without nested subqueries."""
     full_description = incident.reports[0].description if incident.reports else None
-    return AuthorityIncidentResponse(
+    return AuthorityIncidentListItemResponse(
         id=incident.id,
         code=incident.code,
         status=incident.status,
@@ -142,6 +143,7 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         longitude=incident.longitude,
         needs_manual_review=incident.needs_manual_review,
         analysis_attempts=incident.analysis_attempts,
+        destination_hospital_id=incident.destination_hospital_id,
         reject_reason=incident.reject_reason,
         resolution_note=incident.resolution_note,
         created_at=incident.created_at,
@@ -152,6 +154,12 @@ def build_authority_incident_response(incident: Incident) -> AuthorityIncidentRe
         effective_priority_level=incident.priority_override_level or incident.priority_level,
         version=incident.version,
     )
+
+
+def build_authority_incident_response(incident: Incident) -> AuthorityIncidentResponse:
+    """Convert one incident without exposing report identity or AI provider data."""
+    base = build_authority_incident_list_item(incident)
+    return AuthorityIncidentResponse(**base.model_dump())
 
 
 def _recommendation_response(
@@ -224,13 +232,13 @@ def list_authority_incidents(
     hazard: str | None = None,
     offset: int = 0,
     limit: int = 50,
-) -> list[AuthorityIncidentResponse]:
-    """Read the authority incident queue."""
+) -> list[AuthorityIncidentListItemResponse]:
+    """Read the authority incident queue with SQL pagination and lightweight projections."""
     priority_value = priority.value if isinstance(priority, PriorityLevel) else priority
-    incidents = list_incidents_for_authority(db, status=status, priority=priority_value)
-    if hazard is not None:
-        incidents = [incident for incident in incidents if hazard in incident.hazard_types]
-    return [_with_authority_detail(db, incident) for incident in incidents[offset : offset + limit]]
+    incidents = list_incidents_for_authority(
+        db, status=status, priority=priority_value, hazard=hazard, offset=offset, limit=limit
+    )
+    return [build_authority_incident_list_item(incident) for incident in incidents]
 
 
 def get_authority_incident(db: Session, incident_id: uuid.UUID) -> AuthorityIncidentResponse:

@@ -1,4 +1,4 @@
-export interface AuthorityIncident {
+export interface AuthorityIncidentListItem {
   id: string;
   code: string;
   status: string;
@@ -21,10 +21,14 @@ export interface AuthorityIncident {
   priority_override_reason?: string | null;
   effective_priority_level?: string | null;
   version?: number;
+  destination_hospital_id?: string | null;
   /** Reason provided when an authority rejected the incident. */
   reject_reason?: string | null;
   /** Note provided when an authority resolved the incident. */
   resolution_note?: string | null;
+}
+
+export interface AuthorityIncident extends AuthorityIncidentListItem {
   /** Actual resources assigned to the incident. */
   assigned_resources?: AuthorityAssignedResource[];
   /** Auditable lifecycle events returned by the authority incident API. */

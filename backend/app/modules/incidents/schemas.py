@@ -90,8 +90,8 @@ class AuthorityAssignedResourceResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class AuthorityIncidentResponse(BaseModel):
-    """Safe analysis data needed by the authority incident queue and detail view."""
+class AuthorityIncidentListItemResponse(BaseModel):
+    """Safe analysis data needed by the authority incident queue table."""
 
     id: uuid.UUID
     code: str
@@ -115,15 +115,11 @@ class AuthorityIncidentResponse(BaseModel):
     priority_override_reason: str | None = None
     effective_priority_level: str | None = None
     version: int = 1
-    recommendation: AuthorityRecommendationResponse | None = None
-    analysis_status: str | None = None
+    destination_hospital_id: uuid.UUID | None = None
     reject_reason: str | None = None
     resolution_note: str | None = None
-    assigned_resources: list[AuthorityAssignedResourceResponse] = Field(default_factory=list)
-    timeline: list[AuthorityTimelineEntry] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
-
 
 
 class AuthorityRecommendationResponse(BaseModel):
@@ -148,6 +144,16 @@ class AuthorityTimelineEntry(BaseModel):
     actor_type: str
     occurred_at: datetime
     details: dict[str, Any]
+
+
+class AuthorityIncidentResponse(AuthorityIncidentListItemResponse):
+    """Safe analysis data needed by the authority incident detail view."""
+
+    recommendation: AuthorityRecommendationResponse | None = None
+    analysis_status: str | None = None
+    assigned_resources: list[AuthorityAssignedResourceResponse] = Field(default_factory=list)
+    timeline: list[AuthorityTimelineEntry] = Field(default_factory=list)
+
 
 
 class TriageResourceCounts(BaseModel):

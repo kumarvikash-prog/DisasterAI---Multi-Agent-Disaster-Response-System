@@ -629,4 +629,64 @@ describe("IncidentQueue Component", () => {
       expect(screen.getByText("AI Situation Summary")).toBeInTheDocument();
     });
   });
+
+  it("displays loading spinner during initial fetch and does not show false empty state", () => {
+    // Hang the request promise to simulate in-flight loading
+    vi.spyOn(api, "getAuthorityIncidents").mockReturnValue(new Promise(() => {}));
+
+    render(
+      <MemoryRouter>
+        <IncidentQueue />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Loading incident queue...")).toBeInTheDocument();
+    expect(screen.queryByText("No incidents reported yet.")).not.toBeInTheDocument();
+  });
+
+  it("displays empty state only after query resolves with zero incidents", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue([]);
+
+    render(
+      <MemoryRouter>
+        <IncidentQueue />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("No incidents reported yet.")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Loading incident queue...")).not.toBeInTheDocument();
+  });
+
+  it("fetches full incident detail on demand when a row is clicked", async () => {
+    vi.spyOn(api, "getAuthorityIncidents").mockResolvedValue(mockIncidents);
+    const detailSpy = vi.spyOn(api, "getAuthorityIncidentById").mockResolvedValue({
+      ...mockIncidents[0],
+      timeline: [
+        {
+          action: "CREATED",
+          actor_type: "SYSTEM",
+          occurred_at: new Date().toISOString(),
+          details: { note: "Incident initialized" },
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <IncidentQueue />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("INC-000001")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("INC-000001"));
+
+    await waitFor(() => {
+      expect(detailSpy).toHaveBeenCalledWith("inc-1");
+    });
+  });
 });

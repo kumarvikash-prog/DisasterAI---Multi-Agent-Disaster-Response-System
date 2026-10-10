@@ -14,6 +14,7 @@ from app.core.db import get_session
 from app.core.deps import require_authority
 from app.modules.incidents.schemas import (
     ApproveIncidentRequest,
+    AuthorityIncidentListItemResponse,
     AuthorityIncidentResponse,
     IncidentStatsResponse,
     RejectIncidentRequest,
@@ -46,7 +47,7 @@ def _schedule_opportunistic_sweep(background_tasks: BackgroundTasks) -> None:
         background_tasks.add_task(sweep_stuck_incidents)
 
 
-@router.get("", response_model=list[AuthorityIncidentResponse])
+@router.get("", response_model=list[AuthorityIncidentListItemResponse])
 def list_incidents(
     background_tasks: BackgroundTasks,
     _authority: Annotated[User, Depends(require_authority)],
@@ -56,7 +57,7 @@ def list_incidents(
     hazard: str | None = Query(default=None),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
-) -> list[AuthorityIncidentResponse]:
+) -> list[AuthorityIncidentListItemResponse]:
     """List safe analysis results for the authority queue."""
     _schedule_opportunistic_sweep(background_tasks)
     return list_authority_incidents(

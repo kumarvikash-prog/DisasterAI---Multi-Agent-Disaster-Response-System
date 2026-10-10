@@ -20,12 +20,14 @@ export interface ApiError {
 }
 
 export class ApiRequestError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly error: ApiError,
-  ) {
+  public readonly status: number;
+  public readonly error: ApiError;
+
+  constructor(status: number, error: ApiError) {
     super(error.message);
     this.name = "ApiRequestError";
+    this.status = status;
+    this.error = error;
   }
 }
 

@@ -56,14 +56,15 @@ export function AuthorityLayout() {
     <div className="min-h-dvh w-full flex bg-[#F3F6FA] text-[#172B45] font-sans">
       {/* Desktop Left Sidebar (Screen 3 Reference) */}
       <aside
-        className={`border-r border-[#DFE6EF] bg-white hidden md:flex flex-col justify-between shrink-0 min-h-dvh transition-all duration-200 ease-in-out ${
+        className={`border-r border-[#DFE6EF] bg-white hidden md:flex flex-col shrink-0 h-dvh sticky top-0 transition-all duration-200 ease-in-out ${
           isSidebarCollapsed
             ? "w-0 p-0 border-r-0 overflow-hidden opacity-0 pointer-events-none"
-            : "w-64 p-5 opacity-100"
+            : "w-64 overflow-hidden opacity-100"
         }`}
         aria-hidden={isSidebarCollapsed}
       >
-        <div className="space-y-6 min-w-[216px]">
+        {/* Scrollable nav area — grows to fill available space and scrolls when overflow */}
+        <div className="flex-1 overflow-y-auto min-w-[216px] p-5 pb-0 space-y-6">
           {/* Brand Logo & Collapse Toggle */}
           <div className="flex items-center justify-between px-2 py-1">
             <Link
@@ -195,7 +196,8 @@ export function AuthorityLayout() {
           </div>
         </div>
 
-        {/* Bottom Profile Card */}
+        {/* Profile card is always visible at bottom — not inside the scrollable div */}
+        <div className="shrink-0 p-5 pt-3 min-w-[216px]">
         <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#DFE6EF] flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
@@ -215,6 +217,7 @@ export function AuthorityLayout() {
           >
             Exit
           </button>
+        </div>
         </div>
       </aside>
 

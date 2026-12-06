@@ -10,11 +10,13 @@ import {
 import { AuthorityLayout } from "../features/authority-navigation";
 import { AuthorityHomePage } from "../pages/AuthorityHomePage";
 import { CitizenHomePage } from "../pages/CitizenHomePage";
+import { DemoAuthorityPage } from "../pages/DemoAuthorityPage";
 import { HospitalsPage } from "../pages/HospitalsPage";
 import { IncidentsPage } from "../pages/IncidentsPage";
 import { LandingPage } from "../pages/LandingPage";
 import { ResourcesPage } from "../pages/ResourcesPage";
 import { StatusPage } from "../pages/StatusPage";
+import { DEMO_ENABLED } from "../shared/config/features";
 import { PublicLayout } from "./PublicLayout";
 
 function AuthRouteBoundary() {
@@ -43,6 +45,7 @@ export function AppRouter() {
       <Routes>
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
+          {DEMO_ENABLED && <Route path="/demo/authority" element={<DemoAuthorityPage />} />}
         </Route>
 
         <Route path="/status" element={<StatusPage />} />

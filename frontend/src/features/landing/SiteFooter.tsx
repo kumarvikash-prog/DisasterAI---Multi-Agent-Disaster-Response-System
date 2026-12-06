@@ -44,8 +44,7 @@ export function SiteFooter({
               color: "#C5CDE3",
             }}
           >
-            Disaster response coordination, built around human approval. A portfolio engineering
-            project by Vikash.
+            Disaster response coordination, built around human approval.
           </p>
           <div
             style={{

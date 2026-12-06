@@ -1,1 +1,1 @@
-export const DEMO_ENABLED: boolean = false;
+export const DEMO_ENABLED: boolean = true;

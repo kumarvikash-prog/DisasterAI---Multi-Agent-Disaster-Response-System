@@ -1,0 +1,860 @@
+/* Base styles are the finished state so reduced-motion users see everything immediately. */
+.amb {
+  opacity: 0;
+}
+
+.hero.approved .amb {
+  opacity: 1;
+}
+
+.hero.approved .amb1 {
+  transform: translate(-66px, 16px);
+}
+
+.hero.approved .amb2 {
+  transform: translate(-58px, 36px);
+}
+
+.hero.approved .rt {
+  transform: translate(150px, -22px);
+}
+
+.hero.approved .routes {
+  stroke-dasharray: none;
+}
+
+.ripple {
+  opacity: 0;
+}
+
+.fill {
+  transform-origin: left center;
+}
+
+.takeover,
+.won,
+.core,
+.lost,
+.cross {
+  opacity: 0;
+}
+
+.won,
+.lost {
+  stroke-dasharray: 1 1;
+}
+
+.played .power {
+  opacity: 0.28;
+}
+
+.played .stem {
+  opacity: 0;
+}
+
+.played .takeover,
+.played .won,
+.played .core,
+.played .cross {
+  opacity: 1;
+}
+
+.played .loser {
+  opacity: 0.35;
+}
+
+.played .short {
+  stroke: #b86e00;
+}
+
+.safeguard-card {
+  transition:
+    border-color 200ms ease,
+    box-shadow 250ms ease;
+}
+
+.safeguard-card:hover {
+  box-shadow: 0 20px 38px -28px rgba(30, 47, 143, 0.35);
+}
+
+.close-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 72px;
+  align-items: center;
+}
+
+.foot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr));
+  gap: 48px;
+}
+
+.foot-grid.has-project {
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+}
+
+.landing-root a.fl {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 15px;
+  color: #c5cde3;
+  text-decoration: none;
+}
+
+.landing-root a.fl:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.landing-root a.cta.ghost:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 900px) {
+  .close-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing-root) {
+    scroll-behavior: smooth;
+  }
+
+  .landing-root button,
+  .landing-root .cta {
+    transition:
+      transform 100ms var(--dai-ease-enter),
+      background-color 150ms ease-out,
+      color 150ms ease-out;
+  }
+
+  .landing-root button:active,
+  .landing-root .cta:active {
+    transform: scale(0.98);
+  }
+
+  .landing-root .cta svg {
+    transition: transform 200ms var(--dai-ease-enter);
+  }
+
+  .landing-root .cta:hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  .hero.reset .seq {
+    opacity: 0;
+  }
+
+  .hero.reset .fill {
+    transform: scaleX(0);
+  }
+
+  .hero.run .s-incident {
+    animation: dai-pop 400ms var(--dai-ease-arrive) 150ms both;
+  }
+
+  .hero.run .ripple {
+    animation: dai-ripple 1100ms var(--dai-ease-enter) 350ms 2;
+  }
+
+  .hero.run .f1 {
+    animation: dai-rise 400ms var(--dai-ease-enter) 1100ms both;
+  }
+
+  .hero.run .draw {
+    animation: dai-draw 600ms var(--dai-ease-move) 1700ms both;
+  }
+
+  .hero.run .s-unit {
+    animation: dai-pop 300ms var(--dai-ease-arrive) 2150ms both;
+  }
+
+  .hero.run .s-hosp {
+    animation: dai-pop 300ms var(--dai-ease-arrive) 2300ms both;
+  }
+
+  .hero.run .f2 {
+    animation: dai-rise 400ms var(--dai-ease-enter) 2350ms both;
+  }
+
+  .hero.run .f3 {
+    animation: dai-rise 400ms var(--dai-ease-enter) 2650ms both;
+  }
+
+  .hero.run .t1 {
+    animation: dai-grow 300ms ease-out 150ms both;
+  }
+
+  .hero.run .t2 {
+    animation: dai-grow 300ms ease-out 650ms both;
+  }
+
+  .hero.run .t3 {
+    animation: dai-grow 300ms ease-out 1100ms both;
+  }
+
+  .hero.run .t4 {
+    animation: dai-grow 600ms ease-out 1700ms both;
+  }
+
+  .hero.run .t5 {
+    animation: dai-grow 300ms ease-out 3000ms both;
+  }
+
+  .hero.run:not(.approved) .approve {
+    animation: dai-call 900ms ease-out 3200ms 2;
+  }
+
+  .mapunit {
+    transition:
+      transform 1200ms var(--dai-ease-move),
+      opacity 200ms ease-out;
+  }
+
+  .hero.reset .mapunit {
+    transition: none;
+  }
+
+  .stepfill {
+    transition: transform 300ms var(--dai-ease-move);
+  }
+
+  .stepfill-auto {
+    animation: dai-step-progress 3500ms linear forwards;
+  }
+
+  .step-btn:hover .step-track {
+    background: #9aa6c4;
+  }
+
+  .step-btn:hover .step-label {
+    color: var(--dai-signal);
+  }
+
+  .btn-soft:hover {
+    background: #eef3fc !important;
+  }
+
+  .ring {
+    transition: transform 550ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ring-disc-pulse {
+    animation: dai-disc-pulse 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 110px 110px;
+  }
+
+  .icon-in {
+    animation: dai-icon 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 110px 110px;
+  }
+
+  .swap-a > h3,
+  .swap-a > p,
+  .swap-a > .who {
+    animation: dai-swap-a 260ms var(--dai-ease-enter) both;
+  }
+
+  .swap-b > h3,
+  .swap-b > p,
+  .swap-b > .who {
+    animation: dai-swap-b 260ms var(--dai-ease-enter) both;
+  }
+
+  .swap-a > .row {
+    animation: dai-swap-a 260ms var(--dai-ease-enter) both;
+  }
+
+  .swap-b > .row {
+    animation: dai-swap-b 260ms var(--dai-ease-enter) both;
+  }
+
+  .row:nth-of-type(2) {
+    animation-delay: 40ms !important;
+  }
+
+  .row:nth-of-type(3) {
+    animation-delay: 80ms !important;
+  }
+
+  .row:nth-of-type(4) {
+    animation-delay: 120ms !important;
+  }
+
+  .seg {
+    transition: width 160ms linear;
+  }
+
+  .urgency-btn {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      transform 100ms var(--dai-ease-enter);
+  }
+
+  .urgency-btn:hover {
+    border-color: var(--dai-signal) !important;
+  }
+
+  .alloc-row {
+    transition: background-color 160ms ease;
+  }
+
+  .alloc-row:hover {
+    background-color: #f4f7fd;
+  }
+
+  .alloc-hospital {
+    transition:
+      background-color 180ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .alloc-hospital:hover {
+    background-color: #f4f7fd;
+  }
+
+  .alloc-play-a .alloc-row-1 {
+    animation: dai-alloc-row-a 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+  }
+
+  .alloc-play-b .alloc-row-1 {
+    animation: dai-alloc-row-b 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+  }
+
+  .alloc-play-a .alloc-row-2 {
+    animation: dai-alloc-row-a 520ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+  }
+
+  .alloc-play-b .alloc-row-2 {
+    animation: dai-alloc-row-b 520ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+  }
+
+  .alloc-play-a .alloc-row-3 {
+    animation: dai-alloc-row-a 520ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
+  }
+
+  .alloc-play-b .alloc-row-3 {
+    animation: dai-alloc-row-b 520ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
+  }
+
+  .alloc-play-a .alloc-hospital {
+    animation: dai-alloc-hosp-a 620ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
+  }
+
+  .alloc-play-b .alloc-hospital {
+    animation: dai-alloc-hosp-b 620ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
+  }
+
+  .lvl-CRITICAL {
+    animation: dai-lc 300ms ease-out;
+  }
+
+  .lvl-HIGH {
+    animation: dai-lh 300ms ease-out;
+  }
+
+  .lvl-MEDIUM {
+    animation: dai-lm 300ms ease-out;
+  }
+
+  .lvl-LOW {
+    animation: dai-ll 300ms ease-out;
+  }
+
+  .power,
+  .stem,
+  .loser {
+    transition: opacity 500ms ease-in-out;
+  }
+
+  .safeguard-ring {
+    transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .played .safeguard-ring {
+    transform: rotate(24deg);
+  }
+
+  .play-a .takeover {
+    animation: dai-rise-a 500ms cubic-bezier(0.16, 1, 0.3, 1) 350ms both;
+  }
+
+  .play-b .takeover {
+    animation: dai-rise-b 500ms cubic-bezier(0.16, 1, 0.3, 1) 350ms both;
+  }
+
+  .play-a .manual {
+    animation: dai-grow-a 400ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
+  }
+
+  .play-b .manual {
+    animation: dai-grow-b 400ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
+  }
+
+  .play-a .manual2,
+  .play-b .manual2 {
+    animation-delay: 920ms;
+  }
+
+  .play-a .won {
+    animation: dai-draw-a 900ms var(--dai-ease-move) both;
+  }
+
+  .play-b .won {
+    animation: dai-draw-b 900ms var(--dai-ease-move) both;
+  }
+
+  .play-a .lost {
+    animation: dai-lose-a 1400ms var(--dai-ease-move) both;
+  }
+
+  .play-b .lost {
+    animation: dai-lose-b 1400ms var(--dai-ease-move) both;
+  }
+
+  .play-a .core {
+    animation: dai-pop-a 350ms var(--dai-ease-arrive) 850ms both;
+  }
+
+  .play-b .core {
+    animation: dai-pop-b 350ms var(--dai-ease-arrive) 850ms both;
+  }
+
+  .play-a .cross {
+    animation: dai-pop-a 250ms ease-out 1300ms both;
+  }
+
+  .play-b .cross {
+    animation: dai-pop-b 250ms ease-out 1300ms both;
+  }
+
+  .play-a .have {
+    animation: dai-pop-a 350ms var(--dai-ease-arrive) both;
+  }
+
+  .play-b .have {
+    animation: dai-pop-b 350ms var(--dai-ease-arrive) both;
+  }
+
+  .play-a .have2 {
+    animation-delay: 250ms;
+  }
+
+  .play-b .have2 {
+    animation-delay: 250ms;
+  }
+
+  .play-a .short {
+    animation: dai-march-a 1200ms ease-in-out 600ms both;
+  }
+
+  .play-b .short {
+    animation: dai-march-b 1200ms ease-in-out 600ms both;
+  }
+}
+
+@keyframes dai-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@keyframes dai-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dai-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dai-call {
+  0% {
+    box-shadow: 0 0 0 0 rgba(232, 163, 61, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(232, 163, 61, 0);
+  }
+}
+
+@keyframes dai-icon {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-step-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dai-disc-pulse {
+  0% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-swap-a {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-swap-b {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-lc {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-lh {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-lm {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-ll {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-rise-a {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-rise-b {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-grow-a {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dai-grow-b {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dai-draw-a {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dai-draw-b {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dai-lose-a {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  60% {
+    opacity: 1;
+    stroke-dashoffset: 0.22;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dai-lose-b {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  60% {
+    opacity: 1;
+    stroke-dashoffset: 0.22;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dai-pop-a {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-pop-b {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-march-a {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
+@keyframes dai-march-b {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
+@keyframes dai-alloc-row-a {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+    background-color: #eaf1ff;
+  }
+  55% {
+    opacity: 1;
+    transform: none;
+    background-color: #eaf1ff;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    background-color: transparent;
+  }
+}
+
+@keyframes dai-alloc-row-b {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+    background-color: #eaf1ff;
+  }
+  55% {
+    opacity: 1;
+    transform: none;
+    background-color: #eaf1ff;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    background-color: transparent;
+  }
+}
+
+@keyframes dai-alloc-hosp-a {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    box-shadow: 0 0 0 0 rgba(47, 73, 209, 0.25);
+  }
+  65% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 6px rgba(47, 73, 209, 0.14);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 0 rgba(47, 73, 209, 0);
+  }
+}
+
+@keyframes dai-alloc-hosp-b {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    box-shadow: 0 0 0 0 rgba(47, 73, 209, 0.25);
+  }
+  65% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 6px rgba(47, 73, 209, 0.14);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 0 rgba(47, 73, 209, 0);
+  }
+}
+
+@media (max-width: 760px) {
+  #priority table {
+    min-width: 0 !important;
+  }
+
+  #priority th,
+  #priority td {
+    padding-left: 8px !important;
+    padding-right: 4px !important;
+  }
+
+  #priority td:first-child {
+    white-space: nowrap;
+  }
+
+  .navlinks {
+    display: none !important;
+  }
+
+  .float {
+    position: static !important;
+    width: auto !important;
+  }
+
+  .floats {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .console {
+    padding: 0 !important;
+  }
+
+  .foot-grid,
+  .foot-grid.has-project {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .foot-brand {
+    grid-column: 1 / -1;
+  }
+
+  #demo .close-grid {
+    padding-top: 72px !important;
+    padding-bottom: 64px !important;
+  }
+}

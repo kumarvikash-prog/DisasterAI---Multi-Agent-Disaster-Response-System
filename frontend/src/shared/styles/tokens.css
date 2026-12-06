@@ -1,0 +1,103 @@
+@theme {
+  --color-dai-ink: #0f1a33;
+  --color-dai-signal: #2f49d1;
+  --color-dai-deep: #1e2f8f;
+  --color-dai-field: #4a5ad9;
+  --color-dai-sky: #ddeffa;
+  --color-dai-apricot: #f9e0b8;
+  --color-dai-cream: #fdf3e1;
+  --color-dai-critical: #b42318;
+  --color-dai-amber: #e8a33d;
+  --color-dai-amber-strong: #b86e00;
+  --color-dai-periwinkle: #8c9bf5;
+  --color-dai-periwinkle-strong: #6c7cf0;
+  --color-dai-muted: #46526b;
+  --color-dai-muted-soft: #4a5670;
+  --color-dai-muted-strong: #33405c;
+  --color-dai-paper: #f6f8fc;
+  --color-dai-line: #dce2ee;
+  --color-dai-line-soft: #e6eaf3;
+  --font-dai-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-dai-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --dai-ink: #0f1a33;
+  --dai-signal: #2f49d1;
+  --dai-deep: #1e2f8f;
+  --dai-field: #4a5ad9;
+  --dai-sky: #ddeffa;
+  --dai-apricot: #f9e0b8;
+  --dai-cream: #fdf3e1;
+  --dai-critical: #b42318;
+  --dai-amber: #e8a33d;
+  --dai-amber-strong: #b86e00;
+  --dai-periwinkle: #8c9bf5;
+  --dai-periwinkle-strong: #6c7cf0;
+  --dai-muted: #46526b;
+  --dai-muted-soft: #4a5670;
+  --dai-muted-strong: #33405c;
+  --dai-paper: #f6f8fc;
+  --dai-line: #dce2ee;
+  --dai-line-soft: #e6eaf3;
+
+  --dai-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --dai-ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --dai-ease-arrive: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+.landing-root {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  color: var(--dai-ink);
+  background: var(--dai-paper);
+  overflow-x: clip;
+  caret-color: var(--dai-signal);
+}
+
+.landing-root ::selection {
+  background: var(--dai-signal);
+  color: #ffffff;
+}
+
+.landing-root a {
+  color: var(--dai-signal);
+  text-underline-offset: 3px;
+}
+
+.landing-root a:hover {
+  color: var(--dai-deep);
+}
+
+.landing-root button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.landing-root :is(a, button, input):focus-visible {
+  outline: 3px solid var(--dai-amber);
+  outline-offset: 3px;
+}
+
+.landing-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.landing-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 60;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--dai-ink);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.landing-skip-link:focus-visible {
+  left: 16px;
+  top: 16px;
+  color: #ffffff;
+}

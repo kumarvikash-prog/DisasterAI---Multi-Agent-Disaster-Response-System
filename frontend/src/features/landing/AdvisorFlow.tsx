@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { advisorReducer, advisorView, initialAdvisorState } from "./advisor/advisorFlow";
 
 const SUGGESTIONS: ReadonlyArray<{ label: string; value: string }> = [
@@ -60,11 +60,95 @@ function NodeHeader({
 }
 
 export function AdvisorFlow() {
+  const [prefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  const [inView, setInView] = useState(false);
   const [state, dispatch] = useReducer(advisorReducer, undefined, initialAdvisorState);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const sequenceStartedRef = useRef(false);
+  const userInteractedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
   const view = advisorView(state);
+
+  const clearAutoTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion || inView) {
+      return;
+    }
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.22 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [inView, prefersReducedMotion]);
+
+  useEffect(() => {
+    if (
+      !inView ||
+      prefersReducedMotion ||
+      sequenceStartedRef.current ||
+      userInteractedRef.current
+    ) {
+      return;
+    }
+    sequenceStartedRef.current = true;
+
+    const schedule = (delayMs: number, action: Parameters<typeof dispatch>[0]) => {
+      const id = window.setTimeout(() => {
+        if (!userInteractedRef.current) {
+          dispatch(action);
+        }
+      }, delayMs);
+      timersRef.current.push(id);
+    };
+
+    schedule(400, { type: "NEXT" });
+    schedule(1850, { type: "NEXT" });
+    schedule(3400, { type: "TRY" });
+    schedule(5600, { type: "NEXT" });
+
+    return clearAutoTimers;
+  }, [clearAutoTimers, inView, prefersReducedMotion]);
+
+  const handleNext = () => {
+    userInteractedRef.current = true;
+    clearAutoTimers();
+    dispatch({ type: "NEXT" });
+  };
+
+  const handleTry = () => {
+    userInteractedRef.current = true;
+    clearAutoTimers();
+    dispatch({ type: "TRY" });
+  };
+
+  const stageClass = ["stage", inView && !prefersReducedMotion ? "adv-entered" : "", view.tryClass]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <section
+      ref={sectionRef}
+      data-play={inView ? "1" : "0"}
       style={{
         background: "#FFFFFF",
         borderTop: "1px solid #DCE2EE",
@@ -127,7 +211,7 @@ export function AdvisorFlow() {
 
         <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 14 }}>
           <div
-            className={view.tryClass ? `stage ${view.tryClass}` : "stage"}
+            className={stageClass}
             style={{
               background: "#F6F8FC",
               border: "1px solid #DCE2EE",
@@ -439,7 +523,7 @@ export function AdvisorFlow() {
               <button
                 type="button"
                 className={view.callOn ? "call-on" : undefined}
-                onClick={() => dispatch({ type: "NEXT" })}
+                onClick={handleNext}
                 style={{
                   minHeight: 48,
                   padding: "0 22px",
@@ -455,7 +539,7 @@ export function AdvisorFlow() {
               </button>
               <button
                 type="button"
-                onClick={() => dispatch({ type: "TRY" })}
+                onClick={handleTry}
                 style={{
                   minHeight: 48,
                   padding: "0 22px",

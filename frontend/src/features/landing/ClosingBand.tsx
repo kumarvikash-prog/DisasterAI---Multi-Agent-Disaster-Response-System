@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { DEMO_ENABLED } from "../../shared/config/features";
 import { QueuePreview } from "./QueuePreview";
@@ -5,10 +6,44 @@ import { QueuePreview } from "./QueuePreview";
 const CHECK_ITEMS = ["No sign-in", "Read-only", "Synthetic data only"] as const;
 
 export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: boolean }) {
+  const [prefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  const [inView, setInView] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (prefersReducedMotion || inView) {
+      return;
+    }
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [inView, prefersReducedMotion]);
+
+  const sectionClass =
+    inView && !prefersReducedMotion ? "dk closing-entered" : "dk";
+
   return (
     <section
+      ref={sectionRef}
       id="demo"
-      className="dk"
+      data-play={inView ? "1" : "0"}
+      className={sectionClass}
       style={{
         position: "relative",
         overflow: "hidden",
@@ -30,6 +65,7 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
         >
           <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 28 }}>
             <h2
+              className="close-head"
               style={{
                 margin: 0,
                 fontSize: "clamp(34px, 4.6vw, 58px)",
@@ -42,6 +78,7 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
               Sit in the authority's chair.
             </h2>
             <p
+              className="close-lead"
               style={{
                 margin: 0,
                 fontSize: 18,
@@ -54,6 +91,7 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
               and resolve it. Nothing you do leaves your browser.
             </p>
             <ul
+              className="close-checks"
               style={{
                 margin: 0,
                 padding: 0,
@@ -86,13 +124,17 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
                     aria-hidden="true"
                   >
                     <circle cx="9" cy="9" r="7.5" />
-                    <path d="M5.8 9.2l2.2 2.2 4.2-4.6" />
+                    <path
+                      className="close-ck-path"
+                      pathLength={1}
+                      d="M5.8 9.2l2.2 2.2 4.2-4.6"
+                    />
                   </svg>
                   {item}
                 </li>
               ))}
             </ul>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <div className="close-actions" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               <Link
                 className="cta"
                 to="/demo/authority"
@@ -144,7 +186,7 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
             </div>
           </div>
 
-          <QueuePreview />
+          <QueuePreview inView={inView} prefersReducedMotion={prefersReducedMotion} />
         </div>
       ) : (
         <div

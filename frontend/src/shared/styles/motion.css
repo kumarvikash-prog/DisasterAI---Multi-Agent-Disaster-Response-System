@@ -1138,6 +1138,136 @@
   .try-b .adv5 {
     animation: shakeB 420ms ease-in-out 1100ms;
   }
+
+  .advn:hover {
+    box-shadow: 0 14px 28px -20px rgba(30, 47, 143, 0.35);
+    transform: translateY(-2px);
+  }
+
+  .advn {
+    transition:
+      border-color 300ms ease-in-out,
+      box-shadow 250ms ease,
+      transform 250ms var(--dai-ease-enter);
+  }
+
+  .stage.adv-entered .advn {
+    animation: dai-demo-enter 420ms var(--dai-ease-enter) both;
+  }
+
+  .stage.adv-entered .advn:nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  .stage.adv-entered .advn:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  .stage.adv-entered .advn:nth-child(4) {
+    animation-delay: 210ms;
+  }
+
+  .stage.adv-entered .advn:nth-child(5) {
+    animation-delay: 280ms;
+  }
+
+  .closing-entered .closing-grid {
+    animation: dai-grid-drift 22s linear infinite;
+  }
+
+  .closing-entered .close-head {
+    animation: dai-rise 480ms var(--dai-ease-enter) both;
+  }
+
+  .closing-entered .close-lead {
+    animation: dai-rise 480ms var(--dai-ease-enter) 90ms both;
+  }
+
+  .closing-entered .close-checks li {
+    animation: dai-rise 380ms var(--dai-ease-enter) both;
+  }
+
+  .closing-entered .close-checks li:nth-child(1) {
+    animation-delay: 160ms;
+  }
+
+  .closing-entered .close-checks li:nth-child(2) {
+    animation-delay: 250ms;
+  }
+
+  .closing-entered .close-checks li:nth-child(3) {
+    animation-delay: 340ms;
+  }
+
+  .closing-entered .close-ck-path {
+    stroke-dasharray: 1 1;
+    animation: dai-draw 380ms ease-out both;
+  }
+
+  .closing-entered .close-checks li:nth-child(1) .close-ck-path {
+    animation-delay: 220ms;
+  }
+
+  .closing-entered .close-checks li:nth-child(2) .close-ck-path {
+    animation-delay: 310ms;
+  }
+
+  .closing-entered .close-checks li:nth-child(3) .close-ck-path {
+    animation-delay: 400ms;
+  }
+
+  .closing-entered .close-actions {
+    animation: dai-rise 450ms var(--dai-ease-enter) 320ms both;
+  }
+
+  .closing-entered .queue-card {
+    animation: dai-rise 520ms var(--dai-ease-enter) 140ms both;
+    transition:
+      transform 260ms var(--dai-ease-enter),
+      box-shadow 260ms ease;
+  }
+
+  .closing-entered .queue-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 38px 64px -26px rgba(2, 8, 30, 0.85) !important;
+  }
+
+  .queue-row {
+    transition:
+      background-color 300ms ease,
+      border-left-color 300ms ease,
+      transform 220ms var(--dai-ease-enter);
+  }
+
+  .queue-row.is-active {
+    background-color: #f4f6ff;
+    border-left-color: #2f49d1 !important;
+  }
+
+  .queue-row:hover {
+    background-color: #f4f6ff;
+    border-left-color: #2f49d1 !important;
+  }
+
+  .closing-entered .queue-row:nth-child(2) {
+    animation: dai-rise 380ms var(--dai-ease-enter) 200ms both;
+  }
+
+  .closing-entered .queue-row:nth-child(3) {
+    animation: dai-rise 380ms var(--dai-ease-enter) 280ms both;
+  }
+
+  .closing-entered .queue-row:nth-child(4) {
+    animation: dai-rise 380ms var(--dai-ease-enter) 360ms both;
+  }
+
+  .closing-entered .queue-row:nth-child(5) {
+    animation: dai-rise 380ms var(--dai-ease-enter) 440ms both;
+  }
+
+  .closing-entered .queue-badge-pulse {
+    animation: dai-soft-pulse 2.2s ease-in-out infinite;
+  }
 }
 
 @keyframes dai-demo-slide {
@@ -1463,5 +1593,24 @@
 
   .stage {
     padding: 14px !important;
+  }
+}
+
+@keyframes dai-grid-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 56px 56px;
+  }
+}
+
+@keyframes dai-soft-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 163, 61, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(232, 163, 61, 0.28);
   }
 }

@@ -60,6 +60,15 @@ evals/results/
 
 personal_docs/
 .personal_docs/
+tests/
+testdata/
+*.test.ts
+*.test.tsx
+*.spec.ts
+frontend/e2e/
+frontend/playwright.config.ts
+frontend/test-results/
+frontend/playwright-report/
 
 AGENTS.md
 

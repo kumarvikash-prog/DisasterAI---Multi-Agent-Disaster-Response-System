@@ -1,5 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import {
+  AuthProvider,
   LoginPage,
   RegisterPage,
   RequireAuthority,
@@ -8,13 +9,23 @@ import {
 } from "../features/auth";
 import { AuthorityLayout } from "../features/authority-navigation";
 import { AuthorityHomePage } from "../pages/AuthorityHomePage";
-import { IncidentsPage } from "../pages/IncidentsPage";
-import { HospitalsPage } from "../pages/HospitalsPage";
-import { ResourcesPage } from "../pages/ResourcesPage";
 import { CitizenHomePage } from "../pages/CitizenHomePage";
+import { HospitalsPage } from "../pages/HospitalsPage";
+import { IncidentsPage } from "../pages/IncidentsPage";
+import { LandingPage } from "../pages/LandingPage";
+import { ResourcesPage } from "../pages/ResourcesPage";
 import { StatusPage } from "../pages/StatusPage";
+import { PublicLayout } from "./PublicLayout";
 
-function RootRedirect() {
+function AuthRouteBoundary() {
+  return (
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
+  );
+}
+
+function FallbackRedirect() {
   const { status, user } = useAuth();
 
   if (status === "loading") {
@@ -30,34 +41,39 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<RootRedirect />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route
-          path="/citizen"
-          element={
-            <RequireCitizen>
-              <CitizenHomePage />
-            </RequireCitizen>
-          }
-        />
-        <Route
-          path="/authority"
-          element={
-            <RequireAuthority>
-              <AuthorityLayout />
-            </RequireAuthority>
-          }
-        >
-          <Route index element={<AuthorityHomePage />} />
-          <Route path="incidents" element={<IncidentsPage />} />
-          <Route path="resources" element={<ResourcesPage />} />
-          <Route path="hospitals" element={<HospitalsPage />} />
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<LandingPage />} />
         </Route>
+
         <Route path="/status" element={<StatusPage />} />
-        <Route path="*" element={<RootRedirect />} />
+
+        <Route element={<AuthRouteBoundary />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/citizen"
+            element={
+              <RequireCitizen>
+                <CitizenHomePage />
+              </RequireCitizen>
+            }
+          />
+          <Route
+            path="/authority"
+            element={
+              <RequireAuthority>
+                <AuthorityLayout />
+              </RequireAuthority>
+            }
+          >
+            <Route index element={<AuthorityHomePage />} />
+            <Route path="incidents" element={<IncidentsPage />} />
+            <Route path="resources" element={<ResourcesPage />} />
+            <Route path="hospitals" element={<HospitalsPage />} />
+          </Route>
+          <Route path="*" element={<FallbackRedirect />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );
 }
-

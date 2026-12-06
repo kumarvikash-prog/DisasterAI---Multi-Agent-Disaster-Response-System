@@ -1,4 +1,4 @@
-import { AdvisorDiagram } from "../features/landing/AdvisorDiagram";
+import { AdvisorFlow } from "../features/landing/AdvisorFlow";
 import { AllocationCard } from "../features/landing/AllocationCard";
 import { ClosingBand } from "../features/landing/ClosingBand";
 import { Hero, TopNav } from "../features/landing/Hero";
@@ -31,7 +31,7 @@ export function LandingPage() {
           <PriorityCard />
           <AllocationCard />
         </section>
-        <AdvisorDiagram />
+        <AdvisorFlow />
         <Safeguards />
         <ClosingBand />
       </main>

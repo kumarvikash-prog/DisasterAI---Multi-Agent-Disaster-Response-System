@@ -1,14 +1,10 @@
-import { useId } from "react";
 import { Link } from "react-router-dom";
 import { DEMO_ENABLED } from "../../shared/config/features";
-import { CLOSING_RIDGE_OFFSETS, RIDGE_PATH } from "./content";
 import { QueuePreview } from "./QueuePreview";
 
 const CHECK_ITEMS = ["No sign-in", "Read-only", "Synthetic data only"] as const;
 
 export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: boolean }) {
-  const ridgeId = useId();
-
   return (
     <section
       id="demo"
@@ -20,21 +16,7 @@ export function ClosingBand({ demoEnabled = DEMO_ENABLED }: { demoEnabled?: bool
         color: "#FFFFFF",
       }}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1440 700"
-        preserveAspectRatio="xMidYMid slice"
-        style={{ position: "absolute", inset: 0, width: "100%", height: 640, opacity: 0.2 }}
-      >
-        <defs>
-          <path id={ridgeId} d={RIDGE_PATH} />
-        </defs>
-        <g fill="none" stroke="#8C9BF5" strokeWidth="1.4">
-          {CLOSING_RIDGE_OFFSETS.map((offset, idx) => (
-            <use key={idx} href={`#${ridgeId}`} y={offset.y} x={offset.x} />
-          ))}
-        </g>
-      </svg>
+      <div className="closing-grid grid-bg" aria-hidden="true" />
 
       {demoEnabled ? (
         <div

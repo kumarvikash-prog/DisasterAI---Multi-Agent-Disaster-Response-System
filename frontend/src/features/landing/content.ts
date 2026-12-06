@@ -17,16 +17,6 @@ export const HERO_RIDGE_OFFSETS: ReadonlyArray<{ y: number; x?: number }> = [
   { y: 584, x: 22 },
 ];
 
-export const CLOSING_RIDGE_OFFSETS: ReadonlyArray<{ y: number; x?: number }> = [
-  { y: 40 },
-  { y: 84, x: -30 },
-  { y: 150, x: 20 },
-  { y: 212, x: -24 },
-  { y: 300, x: 12 },
-  { y: 380, x: -40 },
-  { y: 470, x: 26 },
-];
-
 export const NAV_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   { label: "Workflow", href: "#workflow" },
   { label: "Priority", href: "#priority" },

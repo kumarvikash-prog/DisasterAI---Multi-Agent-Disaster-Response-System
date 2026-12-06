@@ -108,21 +108,21 @@ export function Hero() {
 
   return (
     <section id="top" style={{ position: "relative", background: "#DDEFFA" }}>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 700"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-        >
-          <defs>
-            <path id={ridgeId} d={RIDGE_PATH} />
-          </defs>
-          <g fill="none" stroke="#FFFFFF" strokeWidth="1.4">
-            {HERO_RIDGE_OFFSETS.map((offset, idx) => (
-              <use key={idx} href={`#${ridgeId}`} y={offset.y} x={offset.x} />
-            ))}
-          </g>
-        </svg>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 700"
+        preserveAspectRatio="xMidYMid slice"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+      >
+        <defs>
+          <path id={ridgeId} d={RIDGE_PATH} />
+        </defs>
+        <g fill="none" stroke="#FFFFFF" strokeWidth="1.4">
+          {HERO_RIDGE_OFFSETS.map((offset, idx) => (
+            <use key={idx} href={`#${ridgeId}`} y={offset.y} x={offset.x} />
+          ))}
+        </g>
+      </svg>
 
         <div
           style={{

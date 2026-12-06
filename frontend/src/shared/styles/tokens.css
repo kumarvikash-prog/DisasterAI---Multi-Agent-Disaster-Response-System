@@ -101,3 +101,39 @@
   top: 16px;
   color: #ffffff;
 }
+
+.demo-root {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  color: var(--dai-ink);
+  background: var(--dai-paper);
+  overflow-x: clip;
+  caret-color: var(--dai-signal);
+}
+
+.demo-root ::selection {
+  background: var(--dai-signal);
+  color: #ffffff;
+}
+
+.demo-root a {
+  color: var(--dai-signal);
+  text-underline-offset: 3px;
+}
+
+.demo-root a:hover {
+  color: var(--dai-deep);
+}
+
+.demo-root button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.demo-root button:disabled {
+  cursor: not-allowed;
+}
+
+.demo-root :is(a, button, input):focus-visible {
+  outline: 3px solid var(--dai-amber-strong);
+  outline-offset: 3px;
+}

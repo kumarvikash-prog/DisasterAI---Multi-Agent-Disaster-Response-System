@@ -853,8 +853,272 @@
     grid-column: 1 / -1;
   }
 
-  #demo .close-grid {
+  .close-grid {
     padding-top: 72px !important;
     padding-bottom: 64px !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-root button,
+  .demo-root .cta {
+    transition:
+      transform 100ms var(--dai-ease-enter),
+      background-color 150ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+
+  .demo-root button:active:not(:disabled),
+  .demo-root .cta:active {
+    transform: scale(0.98);
+  }
+
+  .pulse {
+    animation: dai-demo-slide 1.1s ease-in-out infinite alternate;
+  }
+
+  .enter {
+    animation: dai-demo-enter 300ms var(--dai-ease-enter) both;
+  }
+
+  .dialog {
+    animation: dai-demo-dialog 300ms var(--dai-ease-enter) both;
+  }
+
+  .row-in {
+    animation: dai-demo-enter 260ms var(--dai-ease-enter) both;
+  }
+
+  .bar {
+    transition: width 500ms var(--dai-ease-move);
+  }
+
+  .tint {
+    transition:
+      background-color 300ms ease-in-out,
+      color 300ms ease-in-out;
+  }
+
+  .route-live {
+    stroke-dasharray: 1 1;
+    animation: dai-draw 900ms var(--dai-ease-move) both;
+  }
+
+  .guide-a > div {
+    animation: dai-guide-a 260ms var(--dai-ease-enter) both;
+  }
+
+  .guide-b > div {
+    animation: dai-guide-b 260ms var(--dai-ease-enter) both;
+  }
+
+  .log-a > li:first-of-type {
+    animation: dai-log-a 1200ms ease-out;
+  }
+
+  .log-b > li:first-of-type {
+    animation: dai-log-b 1200ms ease-out;
+  }
+
+  .cz-SUBMITTED,
+  .cz-ANALYZING {
+    animation: none;
+  }
+
+  .cz-DISPATCHED {
+    animation: dai-cz-d 500ms var(--dai-ease-arrive);
+  }
+
+  .cz-RESOLVED {
+    animation: dai-cz-r 500ms var(--dai-ease-arrive);
+  }
+
+  .cz-REJECTED {
+    animation: dai-cz-x 500ms var(--dai-ease-arrive);
+  }
+
+  .seal {
+    animation: dai-seal 500ms var(--dai-ease-arrive) both;
+    transform-origin: center;
+  }
+}
+
+@keyframes dai-demo-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(150%);
+  }
+}
+
+@keyframes dai-demo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-demo-dialog {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-guide-a {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-guide-b {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-log-a {
+  0% {
+    background: #fdf0d6;
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes dai-log-b {
+  0% {
+    background: #fdf0d6;
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes dai-cz-d {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-cz-r {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-cz-x {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes dai-seal {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .rail {
+    padding: 14px 12px !important;
+  }
+
+  .rail ol {
+    flex-direction: row !important;
+    overflow-x: auto;
+    gap: 12px;
+    padding: 6px 4px 10px !important;
+  }
+
+  .rail li {
+    flex: 0 0 auto;
+  }
+
+  .rail button {
+    flex-direction: column;
+    gap: 8px !important;
+    text-align: center !important;
+    width: 84px;
+    align-items: center;
+  }
+
+  .rail .sub {
+    display: none;
+  }
+
+  .rail .disc {
+    flex: 0 0 58px !important;
+    width: 58px;
+  }
+
+  .rail li > span {
+    display: none !important;
+  }
+
+  .queue table {
+    min-width: 0 !important;
+    font-size: 12px !important;
+  }
+
+  .queue th,
+  .queue td {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  .treewrap {
+    overflow: visible !important;
+  }
+
+  .tree {
+    width: auto !important;
+    height: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .tree > svg {
+    display: none;
+  }
+
+  .tree .node {
+    position: static !important;
+    width: auto !important;
   }
 }

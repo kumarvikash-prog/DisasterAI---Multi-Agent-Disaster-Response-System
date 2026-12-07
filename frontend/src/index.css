@@ -9,53 +9,56 @@
 @import "./shared/styles/motion.css";
 
 @theme {
-  --color-app-bg: #f3f6fa;
+  --color-app-bg: #f6f8fc;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-border-subtle: #dfe6ef;
-  --color-text-primary: #172b45;
-  --color-text-secondary: #52647a;
-  --color-text-muted: #718096;
-  --color-brand: #245bd7;
-  --color-brand-hover: #1d4fc0;
-  --color-brand-soft: #eaf1ff;
+  --color-surface-subtle: #f6f8fc;
+  --color-border-subtle: #dce2ee;
+  --color-text-primary: #0f1a33;
+  --color-text-secondary: #46526b;
+  --color-text-muted: #4a5670;
+  --color-brand: #2f49d1;
+  --color-brand-hover: #1e2f8f;
+  --color-brand-soft: #ddeffa;
   --color-success: #15803d;
   --color-success-soft: #dcfce7;
-  --color-warning: #b45309;
-  --color-warning-soft: #fef3c7;
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fee2e2;
-  --color-info: #1d4ed8;
-  --color-focus-ring: #2563eb;
+  --color-warning: #b86e00;
+  --color-warning-soft: #f9e0b8;
+  --color-danger: #b42318;
+  --color-danger-soft: #feeceb;
+  --color-info: #2f49d1;
+  --color-focus-ring: #e8a33d;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* ---- Design Tokens ---- */
 :root {
-  --app-bg: #f3f6fa;
+  --app-bg: var(--dai-paper);
   --surface: #ffffff;
-  --surface-subtle: #f8fafc;
-  --border: #dfe6ef;
-  --text-primary: #172b45;
-  --text-secondary: #52647a;
-  --text-muted: #718096;
-  --brand: #245bd7;
-  --brand-hover: #1d4fc0;
-  --brand-soft: #eaf1ff;
+  --surface-subtle: var(--dai-paper);
+  --border: var(--dai-line);
+  --text-primary: var(--dai-ink);
+  --text-secondary: var(--dai-muted);
+  --text-muted: var(--dai-muted-soft);
+  --brand: var(--dai-signal);
+  --brand-hover: var(--dai-deep);
+  --brand-soft: var(--dai-sky);
   --success: #15803d;
   --success-soft: #dcfce7;
-  --warning: #b45309;
-  --warning-soft: #fef3c7;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --info: #1d4ed8;
-  --focus-ring: #2563eb;
+  --warning: var(--dai-amber-strong);
+  --warning-soft: var(--dai-apricot);
+  --danger: var(--dai-critical);
+  --danger-soft: #feeceb;
+  --info: var(--dai-signal);
+  --focus-ring: var(--dai-amber);
 
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-dai-sans);
   line-height: 1.5;
   font-weight: 400;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--dai-signal);
 }
 
 *,

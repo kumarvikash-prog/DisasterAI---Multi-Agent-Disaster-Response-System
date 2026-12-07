@@ -10,12 +10,12 @@
 ## Table of Contents
 
 - [Overview & Key Capabilities](#overview--key-capabilities)
-- [Routes & Application Surface](#routes--application-surface)
 - [Architecture & Backend Flowcharts](#architecture--backend-flowcharts)
   - [1. System & Deployment Architecture](#1-system--deployment-architecture)
   - [2. Backend Modular-Monolith Layer & Request Flow](#2-backend-modular-monolith-layer--request-flow)
   - [3. LangGraph AI Triage Pipeline](#3-langgraph-ai-triage-pipeline)
   - [4. Incident Lifecycle State Machine](#4-incident-lifecycle-state-machine)
+- [Routes & Application Surface](#routes--application-surface)
 - [Priority Scoring & Deterministic Allocation](#priority-scoring--deterministic-allocation)
 - [Backend API Surface](#backend-api-surface)
 - [Tech Stack](#tech-stack)
@@ -44,6 +44,149 @@ DisasterAI coordinates emergency incident intake, AI-assisted triage, determinis
 
 ---
 
+## Architecture & Backend Flowcharts
+
+DisasterAI is structured as a **modular monolith** with strict architectural boundaries enforced by `import-linter` contracts. Business logic, AI advisory orchestration, and database persistence never leak across layer boundaries.
+
+### 1. System & Deployment Architecture
+
+```mermaid
+flowchart TD
+    subgraph Client["Browser — React 19 SPA"]
+        direction LR
+        Public["Public Surface\n/ & /demo/authority"]:::client
+        Citizen["Citizen Portal\n/citizen"]:::client
+        Authority["Authority Command\n/authority"]:::client
+    end
+
+    subgraph Edge["FastAPI Security & Routing"]
+        direction LR
+        Middleware["RequestContextMiddleware\nRequest ID • 100 KiB Cap • CSRF"]:::amber
+        API["REST API\n/api/v1/*"]:::api
+        Middleware --> API
+    end
+
+    subgraph Core["Modular-Monolith Core"]
+        direction LR
+        Workflow["Workflow Orchestration\napp/modules/workflow/"]:::workflow
+        Triage["Pure Triage Engine\ntriage/"]:::pure
+        AI["Advisory AI Pipeline\nai/"]:::ai
+        Repo["Repositories\nSQLAlchemy 2.x"]:::data
+    end
+
+    subgraph External["Data & External Services"]
+        direction LR
+        Gemini["Google Gemini API\nAdvisory LLM"]:::ai
+        PG[("PostgreSQL 16\nNeon Cloud")]:::db
+    end
+
+    Public -.->|"Static SPA assets"| Edge
+    Citizen -->|"HTTPS + JWT Cookie + CSRF"| Edge
+    Authority -->|"HTTPS + JWT Cookie + CSRF"| Edge
+    API --> Workflow
+    Workflow --> Triage
+    Workflow --> AI
+    Workflow --> Repo
+    AI -->|"Structured extraction"| Gemini
+    Repo -->|"Sync psycopg 3"| PG
+
+    classDef client fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef amber fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fef3c7
+    classDef api fill:#0f766e,stroke:#2dd4bf,stroke-width:1.5px,color:#f0fdfa
+    classDef workflow fill:#1d4ed8,stroke:#93c5fd,stroke-width:1.5px,color:#eff6ff
+    classDef pure fill:#065f46,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef ai fill:#5b21b6,stroke:#c084fc,stroke-width:1.5px,color:#f5f3ff
+    classDef data fill:#155e75,stroke:#22d3ee,stroke-width:1.5px,color:#ecfeff
+    classDef db fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#e0f2fe
+```
+
+### 2. Backend Modular-Monolith Layer & Request Flow
+
+Every backend request follows a strict one-way dependency path: **Router → Workflow / Service → Repository → Database**. Routers never touch SQLAlchemy sessions or ORM models, `triage/` remains pure Python with zero I/O, and `ai/` never accesses repositories or database models directly.
+
+```mermaid
+flowchart TD
+    Req(["Incoming HTTP Request (/api/v1/*)"]):::entry --> MW["RequestContextMiddleware\nX-Request-ID • 100 KiB Cap • X-Requested-With: fetch"]:::amber
+    MW --> Router["Feature Router\nauth • reports • incidents • resources • hospitals • health"]:::api
+    Router -->|"Pydantic v2 Validation & Role Guard"| WF["Workflow Layer\napp/modules/workflow/"]:::workflow
+
+    subgraph Workflows["Cross-Module Use Cases"]
+        direction LR
+        WIntake["submit_report.py\nrun_analysis.py\nrecompute_plan.py"]:::workflow
+        WDecision["approve.py (FOR UPDATE)\nreject.py • resolve.py\nsweep.py"]:::workflow
+    end
+
+    WF --> Workflows
+
+    Workflows -->|"Plain data in / out"| TriageMod["triage/\nPure Python: priority, geo, allocation, rules"]:::pure
+    Workflows -->|"Plain data in / out"| AIMod["ai/\nLangGraph + Gemini + Circuit Breaker"]:::ai
+    Workflows -->|"Transactional persistence"| Repos["Repositories\nincidents • resources • hospitals • audit • users"]:::data
+
+    Repos --> DB[("PostgreSQL 16 (Neon)\nRow Locks • Partial Unique Index • Append-Only audit_logs")]:::db
+
+    classDef entry fill:#312e81,stroke:#818cf8,stroke-width:1.5px,color:#eef2ff
+    classDef amber fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fef3c7
+    classDef api fill:#0f766e,stroke:#2dd4bf,stroke-width:1.5px,color:#f0fdfa
+    classDef workflow fill:#1d4ed8,stroke:#93c5fd,stroke-width:1.5px,color:#eff6ff
+    classDef pure fill:#065f46,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef ai fill:#5b21b6,stroke:#c084fc,stroke-width:1.5px,color:#f5f3ff
+    classDef data fill:#155e75,stroke:#22d3ee,stroke-width:1.5px,color:#ecfeff
+    classDef db fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#e0f2fe
+```
+
+### 3. LangGraph AI Triage Pipeline
+
+The AI pipeline (`backend/app/modules/ai/graph.py`) runs a 3-node LangGraph workflow. Only the first node invokes the LLM; priority scoring and unit/hospital allocation are executed by deterministic pure-Python functions. If the LLM fails, times out, violates schema validation, or trips the circuit breaker (`ai/limiter.py`), the incident safely falls back to `needs_manual_review = True` and moves to `PENDING_REVIEW` so human operators are never blocked.
+
+```mermaid
+flowchart TD
+    Start(["START: Raw Citizen Report"]):::entry --> Analysis["Analysis Agent\nGemini LLM + Pydantic Schema"]:::ai
+
+    Analysis -->|"Valid structured hazard, urgency, casualties, risk flags"| Priority["Priority Agent\nPure triage/priority.py (Score 0-100 & Tier)"]:::pure
+    Analysis -->|"Timeout / API Error / Schema Mismatch / Circuit Open"| Fallback["Manual Review Fallback\nneeds_manual_review = true"]:::amber
+
+    Priority --> Alloc["Allocation Agent\nPure triage/allocation.py (Units + Hospital)"]:::pure
+    Alloc --> Pending(["END: Incident -> PENDING_REVIEW"]):::done
+    Fallback --> Pending
+
+    classDef entry fill:#312e81,stroke:#818cf8,stroke-width:1.5px,color:#eef2ff
+    classDef ai fill:#5b21b6,stroke:#c084fc,stroke-width:1.5px,color:#f5f3ff
+    classDef pure fill:#065f46,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef amber fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fef3c7
+    classDef done fill:#1e40af,stroke:#60a5fa,stroke-width:2px,color:#eff6ff
+```
+
+### 4. Incident Lifecycle State Machine
+
+```mermaid
+stateDiagram-v2
+    classDef submitted fill:#1e3a8a,stroke:#60a5fa,color:#eff6ff
+    classDef analyzing fill:#5b21b6,stroke:#c084fc,color:#f5f3ff
+    classDef pending fill:#78350f,stroke:#fbbf24,color:#fef3c7
+    classDef dispatched fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa
+    classDef resolved fill:#065f46,stroke:#34d399,color:#ecfdf5
+    classDef rejected fill:#881337,stroke:#fb7185,color:#fff1f2
+
+    [*] --> SUBMITTED: Citizen submits report (idempotency enforced)
+    SUBMITTED --> ANALYZING: run_analysis starts
+    ANALYZING --> PENDING_REVIEW: AI triage + deterministic plan ready
+    ANALYZING --> PENDING_REVIEW: AI failure / timeout or stale sweep fallback
+    PENDING_REVIEW --> DISPATCHED: Authority approves (FOR UPDATE unit lock + expected_version)
+    PENDING_REVIEW --> REJECTED: Authority rejects with recorded reason
+    DISPATCHED --> RESOLVED: Authority resolves incident & releases assigned units
+    REJECTED --> [*]
+    RESOLVED --> [*]
+
+    class SUBMITTED submitted
+    class ANALYZING analyzing
+    class PENDING_REVIEW pending
+    class DISPATCHED dispatched
+    class RESOLVED resolved
+    class REJECTED rejected
+```
+
+---
+
 ## Routes & Application Surface
 
 | Surface | Route | Access | Purpose |
@@ -57,111 +200,6 @@ DisasterAI coordinates emergency incident intake, AI-assisted triage, determinis
 | **Incident Queue** | `/authority/incidents` | Authority | Triage details, AI rationale, priority override, approve / reject / resolve actions |
 | **Response Units** | `/authority/resources` | Authority | Manage ambulance, fire, and rescue unit availability and coordinates |
 | **Hospitals** | `/authority/hospitals` | Authority | Track hospital emergency bed capacity, ICU availability, and status |
-
----
-
-## Architecture & Backend Flowcharts
-
-DisasterAI is structured as a **modular monolith** with strict architectural boundaries enforced by `import-linter` contracts. Business logic, AI advisory orchestration, and database persistence never leak across layer boundaries.
-
-### 1. System & Deployment Architecture
-
-```mermaid
-flowchart LR
-    subgraph Client["Browser (React 19 SPA)"]
-        Public["Public Surface (/ & /demo/authority)"]
-        Citizen["Citizen Portal (/citizen)"]
-        Authority["Authority Command (/authority)"]
-    end
-
-    subgraph Backend["FastAPI Modular Monolith (Single Web Service)"]
-        Middleware["RequestContextMiddleware (Request ID, 100 KiB limit, CSRF)"]
-        API["REST API (/api/v1/*)"]
-        Workflow["Workflow Orchestration"]
-        Triage["Pure Triage Engine (triage/)"]
-        AI["Advisory AI Pipeline (ai/)"]
-        Repo["Repositories (SQLAlchemy 2.x)"]
-    end
-
-    subgraph External["Data & External Services"]
-        PG["PostgreSQL 16 (Neon)"]
-        Gemini["Google Gemini API (Advisory LLM)"]
-    end
-
-    Public -.->|"Static SPA assets"| Backend
-    Citizen -->|"HTTPS + JWT Cookie + X-Requested-With"| Middleware
-    Authority -->|"HTTPS + JWT Cookie + X-Requested-With"| Middleware
-    Middleware --> API
-    API --> Workflow
-    Workflow --> Triage
-    Workflow --> AI
-    Workflow --> Repo
-    AI -->|"Structured extraction"| Gemini
-    Repo -->|"Sync psycopg 3"| PG
-```
-
-### 2. Backend Modular-Monolith Layer & Request Flow
-
-Every backend request follows a strict one-way dependency path: **Router → Workflow / Service → Repository → Database**. Routers never touch SQLAlchemy sessions or ORM models, `triage/` remains pure Python with zero I/O, and `ai/` never accesses repositories or database models directly.
-
-```mermaid
-flowchart TD
-    Req["Incoming HTTP Request (/api/v1/*)"] --> MW["RequestContextMiddleware"]
-    MW -->|"1. Assign X-Request-ID & log timing"| BodyCheck["2. Enforce 100 KiB payload cap"]
-    BodyCheck -->|"3. Non-GET mutation"| CSRF["Verify X-Requested-With: fetch"]
-    CSRF --> Router["Feature Router (auth, reports, incidents, resources, hospitals, health)"]
-
-    Router -->|"Pydantic v2 validation & Role Guard"| WF["Workflow Layer (app/modules/workflow/)"]
-
-    subgraph Workflows["Cross-Module Workflows"]
-        WSubmit["submit_report.py (Idempotent intake)"]
-        WAnalyze["run_analysis.py (AI + triage recompute)"]
-        WRecompute["recompute_plan.py (Priority + allocation refresh)"]
-        WApprove["approve.py (FOR UPDATE lock + dispatch)"]
-        WReject["reject.py (Human rejection + reason)"]
-        WResolve["resolve.py (Release units + close)"]
-        WSweep["sweep.py (Stale ANALYZING recovery)"]
-    end
-
-    WF --> Workflows
-
-    Workflows -->|"Plain data in / out"| TriageMod["triage/ (Pure Python: priority, geo, allocation, rules)"]
-    Workflows -->|"Plain data in / out"| AIMod["ai/ (LangGraph + Gemini + Circuit Breaker)"]
-    Workflows -->|"Transactional persistence"| Repos["Repositories (incidents, resources, hospitals, audit, users)"]
-
-    Repos --> DB[("PostgreSQL 16 (Neon)\nRow Locks + Partial Unique Index\nAppend-Only audit_logs")]
-```
-
-### 3. LangGraph AI Triage Pipeline
-
-The AI pipeline (`backend/app/modules/ai/graph.py`) runs a 3-node LangGraph workflow. Only the first node invokes the LLM; priority scoring and unit/hospital allocation are executed by deterministic pure-Python functions. If the LLM fails, times out, violates schema validation, or trips the circuit breaker (`ai/limiter.py`), the incident safely falls back to `needs_manual_review = True` and moves to `PENDING_REVIEW` so human operators are never blocked.
-
-```mermaid
-flowchart LR
-    Start(["START: Raw Citizen Report"]) --> Analysis["Analysis Agent (Gemini LLM + Pydantic Schema)"]
-
-    Analysis -->|"Valid structured hazard, urgency, casualties, risk flags"| Priority["Priority Agent (Pure triage/priority.py)"]
-    Analysis -->|"Timeout / API error / Schema mismatch / Circuit Breaker Open"| Fallback["Manual Review Fallback (needs_manual_review = true)"]
-
-    Priority -->|"Score 0-100 & Severity Tier"| Alloc["Allocation Agent (Pure triage/allocation.py)"]
-    Alloc -->|"Nearest available units + nearest hospital with free beds"| Pending(["END: Incident -> PENDING_REVIEW"])
-    Fallback --> Pending
-```
-
-### 4. Incident Lifecycle State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> SUBMITTED: Citizen submits report (idempotency enforced)
-    SUBMITTED --> ANALYZING: run_analysis starts
-    ANALYZING --> PENDING_REVIEW: AI triage + deterministic plan ready
-    ANALYZING --> PENDING_REVIEW: AI failure / timeout or stale sweep fallback
-    PENDING_REVIEW --> DISPATCHED: Authority approves (FOR UPDATE unit lock + expected_version)
-    PENDING_REVIEW --> REJECTED: Authority rejects with recorded reason
-    DISPATCHED --> RESOLVED: Authority resolves incident & releases assigned units
-    REJECTED --> [*]
-    RESOLVED --> [*]
-```
 
 ---
 

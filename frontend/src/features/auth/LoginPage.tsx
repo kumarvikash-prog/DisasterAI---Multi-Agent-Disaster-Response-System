@@ -12,6 +12,8 @@ import {
   LockIcon,
   MailIcon,
 } from "../../shared/components/icons";
+import { DEMO_ENABLED } from "../../shared/config/features";
+import { BrandMark } from "../../shared/components/BrandMark";
 import { useAuthContext } from "./AuthContext";
 import { loginSchema, type LoginFormValues } from "./schemas";
 
@@ -76,81 +78,86 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#FAF7F5] font-sans selection:bg-blue-600 selection:text-white">
-      {/* Left Panel: Clean Image-Only Showcase */}
-      <section className="w-full lg:w-[56%] xl:w-[58%] min-h-[320px] lg:min-h-screen flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF7F5] border-b lg:border-b-0 lg:border-r border-[#EFE8E4] overflow-hidden">
-        <div className="w-full max-w-4xl flex items-center justify-center">
-          <img
-            src={illustrationImg}
-            alt="DisasterAI Emergency Response Operations Illustration"
-            className="w-full h-auto max-h-[85vh] object-contain select-none"
-          />
-        </div>
-      </section>
-
-      {/* Right Panel: Login Form Card */}
-      <section className="w-full lg:w-[44%] xl:w-[42%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-14 bg-[#F8FAFC] text-slate-900 min-h-screen">
-        {/* Support Link */}
-        <div className="flex items-center justify-end text-xs sm:text-sm text-slate-500 mb-6 lg:mb-0">
-          <span>Need help?</span>
-          <a
-            href="mailto:support@disasterai.local"
-            className="ml-1.5 font-semibold text-blue-600 hover:text-blue-700 transition-colors inline-flex items-center gap-1"
+    <div
+      className="min-h-dvh w-full flex flex-col justify-between bg-[#F6F8FC] text-[#0F1A33]"
+      style={{ fontFamily: "var(--font-dai-sans)" }}
+    >
+      <header className="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between gap-4 flex-wrap">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2.5 text-[#0F1A33] font-semibold text-base hover:text-[#2F49D1] transition-colors min-h-[44px]"
+        >
+          <BrandMark />
+          <span>DisasterAI</span>
+        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          {DEMO_ENABLED && (
+            <Link
+              to="/demo/authority"
+              className="text-[#46526B] hover:text-[#0F1A33] font-medium min-h-[44px] inline-flex items-center"
+            >
+              Authority demo
+            </Link>
+          )}
+          <Link
+            to="/"
+            className="text-[#2F49D1] hover:text-[#1E2F8F] font-medium min-h-[44px] inline-flex items-center"
           >
-            Contact support <ArrowRightIcon size={14} />
-          </a>
+            ← Back to overview
+          </Link>
         </div>
+      </header>
 
-        {/* Elevated Form Card */}
-        <div className="w-full max-w-md mx-auto my-auto bg-white rounded-3xl p-6 sm:p-9 shadow-xl shadow-slate-200/70 border border-slate-200/80">
-          <div className="flex items-center gap-2.5 mb-5">
+      <main className="w-full max-w-md mx-auto px-4 py-6 flex-1 flex flex-col justify-center">
+        <div className="bg-white rounded-2xl border border-[#DCE2EE] p-6 sm:p-8 shadow-sm">
+          <div className="rounded-xl bg-[#F6F8FC] border border-[#E6EAF3] px-4 py-3 mb-6 flex items-center justify-center">
             <img
-              src="/favicon.png"
-              alt="DisasterAI Logo"
-              className="w-9 h-9 object-contain shrink-0"
+              src={illustrationImg}
+              alt="DisasterAI Emergency Response Operations Illustration"
+              className="w-full max-h-36 object-contain select-none"
             />
-            <span className="font-bold text-lg tracking-tight text-slate-900">DisasterAI</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-semibold text-[#0F1A33] tracking-tight m-0">
             Welcome back
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-6">
+          <p className="text-sm text-[#46526B] mt-1 mb-6">
             Sign in to continue to DisasterAI
           </p>
 
-          {/* Feedback & Alert Banners */}
           {isWaking && (
-            <div className="mb-5 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm flex items-center gap-2">
-              <span className="animate-pulse">⏳</span>
+            <div className="mb-5 p-3.5 rounded-xl bg-[#DDEFFA] border border-[#C5D8F6] text-[#0F1A33] text-xs sm:text-sm flex items-center gap-2">
+              <span aria-hidden="true">⏳</span>
               <span>Waking the server… this may take up to 60 seconds.</span>
             </div>
           )}
 
           {cookiesBlocked && (
-            <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm">
+            <div className="mb-5 p-3.5 rounded-xl bg-[#FDF3E1] border border-[#E8A33D] text-[#0F1A33] text-xs sm:text-sm">
               Your browser is blocking cookies for this site. Auth requires cookies — please check
               your privacy settings.
             </div>
           )}
 
           {serverError && (
-            <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-medium">
+            <div
+              role="alert"
+              className="mb-5 p-3.5 rounded-xl bg-[#FEECEB] border border-[#B42318]/40 text-[#B42318] text-xs sm:text-sm font-medium"
+            >
               {serverError}
             </div>
           )}
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-            {/* Email Address */}
             <div>
               <label
                 htmlFor="login-email"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#33405C] mb-1.5"
               >
                 Email address
               </label>
               <div className="relative flex items-center">
-                <div className="absolute left-3.5 text-slate-400 pointer-events-none">
+                <div className="absolute left-3.5 text-[#4A5670] pointer-events-none">
                   <MailIcon size={18} />
                 </div>
                 <input
@@ -158,36 +165,35 @@ export function LoginPage() {
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-50/80 focus:bg-white text-slate-900 placeholder:text-slate-400 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent ${
-                    errors.email ? "border-red-400 focus:ring-red-500" : "border-slate-300"
+                  className={`w-full pl-10 pr-4 py-2.5 bg-[#F6F8FC] focus:bg-white text-[#0F1A33] placeholder:text-[#4A5670] text-sm rounded-xl border transition-colors focus:outline-2 focus:outline-[#E8A33D] ${
+                    errors.email ? "border-[#B42318]" : "border-[#C9D1E2]"
                   }`}
                   data-invalid={!!errors.email}
                   {...register("email")}
                 />
               </div>
               {errors.email && (
-                <p className="text-xs text-red-600 font-medium mt-1">{errors.email.message}</p>
+                <p className="text-xs text-[#B42318] font-medium mt-1">{errors.email.message}</p>
               )}
             </div>
 
-            {/* Password with Eye Toggle */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="login-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#33405C]"
                 >
                   Password
                 </label>
                 <span
                   title="Contact your administrator to reset credentials"
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                  className="text-xs text-[#2F49D1] font-medium"
                 >
                   Forgot password?
                 </span>
               </div>
               <div className="relative flex items-center">
-                <div className="absolute left-3.5 text-slate-400 pointer-events-none">
+                <div className="absolute left-3.5 text-[#4A5670] pointer-events-none">
                   <LockIcon size={18} />
                 </div>
                 <input
@@ -195,8 +201,8 @@ export function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   placeholder="Enter your password"
-                  className={`w-full pl-10 pr-11 py-2.5 bg-slate-50 hover:bg-slate-50/80 focus:bg-white text-slate-900 placeholder:text-slate-400 text-sm rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent ${
-                    errors.password ? "border-red-400 focus:ring-red-500" : "border-slate-300"
+                  className={`w-full pl-10 pr-11 py-2.5 bg-[#F6F8FC] focus:bg-white text-[#0F1A33] placeholder:text-[#4A5670] text-sm rounded-xl border transition-colors focus:outline-2 focus:outline-[#E8A33D] ${
+                    errors.password ? "border-[#B42318]" : "border-[#C9D1E2]"
                   }`}
                   data-invalid={!!errors.password}
                   {...register("password")}
@@ -204,23 +210,22 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 p-1 text-slate-400 hover:text-slate-600 transition-colors rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="absolute right-3 p-1.5 text-[#4A5670] hover:text-[#0F1A33] transition-colors rounded-md"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
               {errors.password && (
-                <p className="text-xs text-red-600 font-medium mt-1">{errors.password.message}</p>
+                <p className="text-xs text-[#B42318] font-medium mt-1">{errors.password.message}</p>
               )}
             </div>
 
-            {/* Submit Button */}
             <button
               id="login-submit"
               type="submit"
               disabled={isSubmitting}
-              className="w-full mt-2 py-3 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-60 text-white font-semibold text-sm sm:text-base rounded-xl shadow-md shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
+              className="w-full min-h-[48px] mt-2 py-3 px-4 bg-[#0F1A33] hover:bg-[#1E2F8F] disabled:opacity-60 text-white font-semibold text-sm sm:text-base rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <span>Signing in…</span>
@@ -233,24 +238,22 @@ export function LoginPage() {
             </button>
           </form>
 
-          {/* Switch to Register */}
-          <p className="mt-6 text-center text-xs sm:text-sm text-slate-500">
+          <p className="mt-6 text-center text-sm text-[#46526B]">
             Don&apos;t have an account?{" "}
             <Link
               to="/register"
               id="go-to-register"
-              className="font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors ml-1"
+              className="font-semibold text-[#2F49D1] hover:text-[#1E2F8F] hover:underline ml-1"
             >
-              Create account →
+              Create account
             </Link>
           </p>
         </div>
+      </main>
 
-        {/* Footer Notice */}
-        <div className="text-center text-[11px] sm:text-xs text-slate-400 mt-6 lg:mt-0">
-          © 2026 DisasterAI. Emergency response coordination platform.
-        </div>
-      </section>
+      <footer className="text-center text-xs text-[#4A5670] px-4 py-5">
+        This site is not an emergency service. In an emergency in India, call 112.
+      </footer>
     </div>
   );
 }

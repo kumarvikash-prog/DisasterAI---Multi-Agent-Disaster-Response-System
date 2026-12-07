@@ -1,15 +1,11 @@
-/**
- * Register page — name + email + password form.
- * Role cannot be supplied (backend rejects extra fields).
- * All new accounts are CITIZEN.
- */
-
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../../shared/api/auth";
 import { ApiRequestError } from "../../shared/api/client";
+import { DEMO_ENABLED } from "../../shared/config/features";
+import { BrandMark } from "../../shared/components/BrandMark";
 import { useAuthContext } from "./AuthContext";
 import { registerSchema, type RegisterFormValues } from "./schemas";
 
@@ -73,127 +69,162 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF7F5] p-4 sm:p-6 lg:p-8 font-sans selection:bg-blue-600 selection:text-white">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-[#DFE6EF] p-6 sm:p-8">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <img
-            src="/favicon.png"
-            alt="DisasterAI Logo"
-            className="w-10 h-10 object-contain shrink-0"
-          />
-          <div>
-            <span className="font-extrabold text-lg tracking-tight text-[#172B45] block">
-              DisasterAI
-            </span>
-            <span className="text-xs text-slate-500 font-medium tracking-wide block">
-              Autonomous Emergency Response Platform
-            </span>
-          </div>
-        </div>
-
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-[#172B45] tracking-tight">Create your account</h1>
-          <p className="text-sm text-slate-500 mt-1">Report emergencies and track their status.</p>
-        </div>
-
-        {/* Server waking notice */}
-        {isWaking && (
-          <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium flex items-center gap-2">
-            <span>⏳ Waking the server… this may take up to 60 seconds.</span>
-          </div>
-        )}
-
-        {/* Cookie warning banner */}
-        {cookiesBlocked && (
-          <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
-            Your browser is blocking cookies. Auth requires cookies — please check your privacy settings.
-          </div>
-        )}
-
-        {/* Server error banner */}
-        {serverError && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-            {serverError}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          <div>
-            <label htmlFor="register-name" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Full name
-            </label>
-            <input
-              id="register-name"
-              type="text"
-              autoComplete="name"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
-                errors.name
-                  ? "border-red-400 focus:ring-red-400/30"
-                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
-              }`}
-              data-invalid={!!errors.name}
-              {...register("name")}
-            />
-            {errors.name && <p className="text-xs text-red-600 font-medium mt-1">{errors.name.message}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="register-email" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Email
-            </label>
-            <input
-              id="register-email"
-              type="email"
-              autoComplete="email"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
-                errors.email
-                  ? "border-red-400 focus:ring-red-400/30"
-                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
-              }`}
-              data-invalid={!!errors.email}
-              {...register("email")}
-            />
-            {errors.email && <p className="text-xs text-red-600 font-medium mt-1">{errors.email.message}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="register-password" className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Password
-            </label>
-            <input
-              id="register-password"
-              type="password"
-              autoComplete="new-password"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[#172B45] text-sm bg-slate-50/50 focus:outline-none focus:ring-2 transition-all ${
-                errors.password
-                  ? "border-red-400 focus:ring-red-400/30"
-                  : "border-[#DFE6EF] focus:ring-blue-600/30 focus:border-blue-600"
-              }`}
-              data-invalid={!!errors.password}
-              {...register("password")}
-            />
-            {errors.password && <p className="text-xs text-red-600 font-medium mt-1">{errors.password.message}</p>}
-            <p className="text-xs text-slate-400 mt-1">At least 8 characters.</p>
-          </div>
-
-          <button
-            id="register-submit"
-            type="submit"
-            className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:pointer-events-none transition-all flex items-center justify-center gap-2"
-            disabled={isSubmitting}
+    <div
+      className="min-h-dvh w-full flex flex-col justify-between bg-[#F6F8FC] text-[#0F1A33]"
+      style={{ fontFamily: "var(--font-dai-sans)" }}
+    >
+      <header className="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between gap-4 flex-wrap">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2.5 text-[#0F1A33] font-semibold text-base hover:text-[#2F49D1] transition-colors min-h-[44px]"
+        >
+          <BrandMark />
+          <span>DisasterAI</span>
+        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          {DEMO_ENABLED && (
+            <Link
+              to="/demo/authority"
+              className="text-[#46526B] hover:text-[#0F1A33] font-medium min-h-[44px] inline-flex items-center"
+            >
+              Authority demo
+            </Link>
+          )}
+          <Link
+            to="/"
+            className="text-[#2F49D1] hover:text-[#1E2F8F] font-medium min-h-[44px] inline-flex items-center"
           >
-            {isSubmitting ? "Creating account…" : "Create account"}
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-slate-500 mt-6">
-          Already have an account?{" "}
-          <Link to="/login" id="go-to-login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
-            Sign in
+            ← Back to overview
           </Link>
-        </p>
-      </div>
+        </div>
+      </header>
+
+      <main className="w-full max-w-md mx-auto px-4 py-6 flex-1 flex flex-col justify-center">
+        <div className="bg-white rounded-2xl border border-[#DCE2EE] p-6 sm:p-8 shadow-sm">
+          <h1 className="text-2xl font-semibold text-[#0F1A33] tracking-tight m-0">
+            Create your account
+          </h1>
+          <p className="text-sm text-[#46526B] mt-1 mb-6">
+            Report emergencies and track their status.
+          </p>
+
+          {isWaking && (
+            <div className="mb-4 p-3 rounded-xl bg-[#DDEFFA] border border-[#C5D8F6] text-[#0F1A33] text-xs font-medium flex items-center gap-2">
+              <span aria-hidden="true">⏳</span>
+              <span>Waking the server… this may take up to 60 seconds.</span>
+            </div>
+          )}
+
+          {cookiesBlocked && (
+            <div className="mb-4 p-3 rounded-xl bg-[#FDF3E1] border border-[#E8A33D] text-[#0F1A33] text-xs font-medium">
+              Your browser is blocking cookies. Auth requires cookies — please check your privacy
+              settings.
+            </div>
+          )}
+
+          {serverError && (
+            <div
+              role="alert"
+              className="mb-4 p-3 rounded-xl bg-[#FEECEB] border border-[#B42318]/40 text-[#B42318] text-xs font-medium"
+            >
+              {serverError}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            <div>
+              <label
+                htmlFor="register-name"
+                className="block text-xs font-semibold text-[#33405C] uppercase tracking-wider mb-1.5"
+              >
+                Full name
+              </label>
+              <input
+                id="register-name"
+                type="text"
+                autoComplete="name"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-[#0F1A33] text-sm bg-[#F6F8FC] focus:bg-white focus:outline-2 focus:outline-[#E8A33D] ${
+                  errors.name ? "border-[#B42318]" : "border-[#C9D1E2]"
+                }`}
+                data-invalid={!!errors.name}
+                {...register("name")}
+              />
+              {errors.name && (
+                <p className="text-xs text-[#B42318] font-medium mt-1">{errors.name.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="register-email"
+                className="block text-xs font-semibold text-[#33405C] uppercase tracking-wider mb-1.5"
+              >
+                Email
+              </label>
+              <input
+                id="register-email"
+                type="email"
+                autoComplete="email"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-[#0F1A33] text-sm bg-[#F6F8FC] focus:bg-white focus:outline-2 focus:outline-[#E8A33D] ${
+                  errors.email ? "border-[#B42318]" : "border-[#C9D1E2]"
+                }`}
+                data-invalid={!!errors.email}
+                {...register("email")}
+              />
+              {errors.email && (
+                <p className="text-xs text-[#B42318] font-medium mt-1">{errors.email.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="register-password"
+                className="block text-xs font-semibold text-[#33405C] uppercase tracking-wider mb-1.5"
+              >
+                Password
+              </label>
+              <input
+                id="register-password"
+                type="password"
+                autoComplete="new-password"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-[#0F1A33] text-sm bg-[#F6F8FC] focus:bg-white focus:outline-2 focus:outline-[#E8A33D] ${
+                  errors.password ? "border-[#B42318]" : "border-[#C9D1E2]"
+                }`}
+                data-invalid={!!errors.password}
+                {...register("password")}
+              />
+              {errors.password && (
+                <p className="text-xs text-[#B42318] font-medium mt-1">{errors.password.message}</p>
+              )}
+              <p className="text-xs text-[#4A5670] mt-1">At least 8 characters.</p>
+            </div>
+
+            <button
+              id="register-submit"
+              type="submit"
+              className="w-full min-h-[48px] mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-[#0F1A33] hover:bg-[#1E2F8F] disabled:opacity-50 disabled:pointer-events-none transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Creating account…" : "Create account"}
+            </button>
+          </form>
+
+          <p className="text-center text-sm text-[#46526B] mt-6">
+            Already have an account?{" "}
+            <Link
+              to="/login"
+              id="go-to-login"
+              className="font-semibold text-[#2F49D1] hover:text-[#1E2F8F] hover:underline"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </main>
+
+      <footer className="text-center text-xs text-[#4A5670] px-4 py-5">
+        This site is not an emergency service. In an emergency in India, call 112.
+      </footer>
     </div>
   );
 }

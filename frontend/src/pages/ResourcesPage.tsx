@@ -36,9 +36,9 @@ export function ResourcesPage() {
   return (
     <div className="w-full flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#172B45] tracking-tight mb-1">Emergency Response Fleet</h1>
-        <p className="text-sm text-slate-500">
-          Real-time readiness and deployment status of active first-responder units.
+        <h1 className="text-2xl font-semibold text-[#0F1A33] tracking-tight mb-1">Emergency Response Fleet</h1>
+        <p className="text-sm text-[#46526B]">
+          Readiness and deployment status of active first-responder units.
         </p>
       </div>
 

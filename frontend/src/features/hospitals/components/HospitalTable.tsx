@@ -18,7 +18,6 @@ export function HospitalTable({
 }: HospitalTableProps) {
   const [selectedHospital, setSelectedHospital] = useState<HospitalPublic | null>(null);
 
-  // Keep selected hospital synchronized with query data updates
   const activeHospital = selectedHospital
     ? hospitals?.find((h) => h.id === selectedHospital.id) ?? selectedHospital
     : null;
@@ -27,32 +26,30 @@ export function HospitalTable({
     <section className="w-full flex flex-col gap-4" aria-label="Hospital facilities and bed capacities">
       {/* Meta Bar */}
       <div className="flex items-center justify-between flex-wrap gap-2 px-1">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#46526B]">
           Regional Medical Facilities
         </span>
-        <span className="text-xs font-semibold text-slate-500">
+        <span className="text-xs font-semibold text-[#46526B] font-mono tabular-nums">
           {hospitals ? `${hospitals.length} hospital${hospitals.length === 1 ? "" : "s"}` : "--"}
         </span>
       </div>
 
       {/* Loading State */}
       {isLoading && (
-        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DFE6EF] shadow-sm">
-          <div className="text-3xl animate-pulse">⏳</div>
-          <div className="text-base font-bold text-[#172B45]">Loading Hospital Facilities...</div>
-          <div className="text-sm text-slate-500">Fetching regional medical center bed capacities and status.</div>
+        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DCE2EE]">
+          <div className="text-base font-semibold text-[#0F1A33]">Loading Hospital Facilities...</div>
+          <div className="text-sm text-[#46526B]">Fetching regional medical center bed capacities and status.</div>
         </div>
       )}
 
       {/* Error State */}
       {error && !isLoading && (
-        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DFE6EF] shadow-sm">
-          <div className="text-3xl">⚠️</div>
-          <div className="text-base font-bold text-red-600">Failed to Load Hospitals</div>
-          <div className="text-sm text-slate-500">{error.message || "An unexpected error occurred."}</div>
+        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DCE2EE]">
+          <div className="text-base font-semibold text-[#B42318]">Failed to Load Hospitals</div>
+          <div className="text-sm text-[#46526B]">{error.message || "An unexpected error occurred."}</div>
           <button
             type="button"
-            className="mt-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2 rounded-xl transition-colors shadow-sm cursor-pointer"
+            className="mt-3 bg-[#0F1A33] hover:bg-[#1E2F8F] text-white font-semibold text-sm px-4 py-2 rounded-xl transition-colors cursor-pointer"
             onClick={onRetry}
           >
             Retry Request
@@ -62,10 +59,9 @@ export function HospitalTable({
 
       {/* Empty State */}
       {!isLoading && !error && (!hospitals || hospitals.length === 0) && (
-        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DFE6EF] shadow-sm">
-          <div className="text-3xl">🏥</div>
-          <div className="text-base font-bold text-[#172B45]">No Hospitals Registered</div>
-          <div className="text-sm text-slate-500 max-w-md">
+        <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#DCE2EE]">
+          <div className="text-base font-semibold text-[#0F1A33]">No Hospitals Registered</div>
+          <div className="text-sm text-[#46526B] max-w-md">
             No medical centers found in the current jurisdiction.
           </div>
         </div>
@@ -80,7 +76,6 @@ export function HospitalTable({
             const icuRatio = h.icu_total > 0 ? h.icu_available / h.icu_total : 0;
             const clampedIcuPct = Math.min(100, Math.max(0, Math.round(icuRatio * 100)));
 
-            // Availability threshold: <10% capacity is treated as low (amber); >=10% is healthy (emerald)
             const isZeroGeneralBeds = h.available_beds <= 0;
             const isLowGeneralBeds = !isZeroGeneralBeds && generalRatio < 0.1;
             const isZeroICUBeds = h.icu_available <= 0;
@@ -89,41 +84,39 @@ export function HospitalTable({
             return (
               <article
                 key={h.id}
-                className="bg-white border border-[#DFE6EF] rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-5 relative"
+                className="bg-white border border-[#DCE2EE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 relative"
                 aria-labelledby={`hospital-name-${h.id}`}
               >
-                {/* A. Card Header */}
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-3">
                     <h2
                       id={`hospital-name-${h.id}`}
-                      className="text-base sm:text-lg font-bold text-[#172B45] tracking-tight leading-snug break-words flex-1 min-w-0"
+                      className="text-base sm:text-lg font-semibold text-[#0F1A33] tracking-tight leading-snug break-words flex-1 min-w-0"
                     >
                       {h.name}
                     </h2>
                     <span
-                      className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0 pt-0.5"
+                      className="text-xs text-[#5A657C] font-medium font-mono whitespace-nowrap shrink-0 pt-0.5 tabular-nums"
                       title={h.updated_at}
                     >
                       {formatRelativeTime(h.updated_at)}
                     </span>
                   </div>
 
-                  <div className="text-[11px] font-mono text-slate-400">
+                  <div className="text-[11px] font-mono text-[#5A657C] tabular-nums">
                     {h.latitude.toFixed(4)}, {h.longitude.toFixed(4)}
                   </div>
 
-                  {/* Status Banners */}
                   {isZeroGeneralBeds ? (
                     <div
-                      className="mt-2.5 px-3 py-1 bg-red-50/70 border border-red-200 text-red-600 text-xs font-medium rounded-full inline-flex items-center gap-1.5 self-start"
+                      className="mt-2.5 px-3 py-1 bg-[#FDF2F2] border border-[#F5C2C0] text-[#B42318] text-xs font-medium rounded-full inline-flex items-center gap-1.5 self-start"
                       role="status"
                     >
                       <span>No beds free. Excluded from dispatch</span>
                     </div>
                   ) : isZeroICUBeds ? (
                     <div
-                      className="mt-2.5 px-3 py-1 bg-amber-50/70 border border-amber-200 text-amber-700 text-xs font-medium rounded-full inline-flex items-center gap-1.5 self-start"
+                      className="mt-2.5 px-3 py-1 bg-[#FFF8EB] border border-[#F1D4A5] text-[#8F530B] text-xs font-medium rounded-full inline-flex items-center gap-1.5 self-start"
                       role="status"
                     >
                       <span>ICU capacity exhausted</span>
@@ -133,29 +126,29 @@ export function HospitalTable({
 
                 {/* Capacities Section */}
                 <div className="space-y-4">
-                  {/* B. General Bed Availability */}
+                  {/* General Bed Availability */}
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-semibold text-slate-700">Available beds</span>
-                      <div className="flex items-baseline gap-1">
+                      <span className="font-semibold text-[#33405C]">Available beds</span>
+                      <div className="flex items-baseline gap-1 tabular-nums">
                         <span
-                          className={`font-mono font-black text-xl ${
+                          className={`font-mono font-semibold text-xl ${
                             isZeroGeneralBeds
-                              ? "text-red-600"
+                              ? "text-[#B42318]"
                               : isLowGeneralBeds
-                              ? "text-amber-600"
-                              : "text-emerald-700"
+                              ? "text-[#8F530B]"
+                              : "text-[#11643D]"
                           }`}
                         >
                           {h.available_beds}
                         </span>
-                        <span className="text-slate-400 text-xs font-medium">of </span>
-                        <span className="text-slate-500 font-medium">{h.total_beds} beds</span>
+                        <span className="text-[#5A657C] text-xs font-medium">of </span>
+                        <span className="text-[#46526B] font-medium">{h.total_beds} beds</span>
                       </div>
                     </div>
 
                     <div
-                      className="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden"
+                      className="w-full bg-[#E6EAF3] rounded-full h-2 overflow-hidden"
                       role="progressbar"
                       aria-valuenow={h.available_beds}
                       aria-valuemin={0}
@@ -163,41 +156,41 @@ export function HospitalTable({
                       aria-label={`General beds: ${h.available_beds} of ${h.total_beds} available`}
                     >
                       <div
-                        className={`h-2 rounded-full transition-all duration-300 ${
+                        className={`h-2 rounded-full ${
                           isZeroGeneralBeds
-                            ? "bg-red-500"
+                            ? "bg-[#B42318]"
                             : isLowGeneralBeds
-                            ? "bg-amber-500"
-                            : "bg-emerald-600"
+                            ? "bg-[#D97706]"
+                            : "bg-[#15803D]"
                         }`}
                         style={{ width: `${clampedGeneralPct}%` }}
                       />
                     </div>
                   </div>
 
-                  {/* C. ICU Availability */}
+                  {/* ICU Availability */}
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-semibold text-slate-700">ICU beds available</span>
-                      <div className="flex items-baseline gap-1">
+                      <span className="font-semibold text-[#33405C]">ICU beds available</span>
+                      <div className="flex items-baseline gap-1 tabular-nums">
                         <span
-                          className={`font-mono font-black text-base sm:text-lg ${
+                          className={`font-mono font-semibold text-base sm:text-lg ${
                             isZeroICUBeds
-                              ? "text-red-600"
+                              ? "text-[#B42318]"
                               : isLowICUBeds
-                              ? "text-amber-600"
-                              : "text-emerald-700"
+                              ? "text-[#8F530B]"
+                              : "text-[#11643D]"
                           }`}
                         >
                           {h.icu_available}
                         </span>
-                        <span className="text-slate-400 text-xs font-medium">of </span>
-                        <span className="text-slate-500 font-medium">{h.icu_total} ICU</span>
+                        <span className="text-[#5A657C] text-xs font-medium">of </span>
+                        <span className="text-[#46526B] font-medium">{h.icu_total} ICU</span>
                       </div>
                     </div>
 
                     <div
-                      className="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden"
+                      className="w-full bg-[#E6EAF3] rounded-full h-2 overflow-hidden"
                       role="progressbar"
                       aria-valuenow={h.icu_available}
                       aria-valuemin={0}
@@ -205,12 +198,12 @@ export function HospitalTable({
                       aria-label={`ICU beds: ${h.icu_available} of ${h.icu_total} available`}
                     >
                       <div
-                        className={`h-2 rounded-full transition-all duration-300 ${
+                        className={`h-2 rounded-full ${
                           isZeroICUBeds
-                            ? "bg-red-500"
+                            ? "bg-[#B42318]"
                             : isLowICUBeds
-                            ? "bg-amber-500"
-                            : "bg-emerald-600"
+                            ? "bg-[#D97706]"
+                            : "bg-[#15803D]"
                         }`}
                         style={{ width: `${clampedIcuPct}%` }}
                       />
@@ -218,11 +211,11 @@ export function HospitalTable({
                   </div>
                 </div>
 
-                {/* E. Actions Footer */}
+                {/* Actions Footer */}
                 <div className="pt-2 flex items-center justify-between">
                   <button
                     type="button"
-                    className="px-3.5 py-1.5 rounded-xl border border-[#DFE6EF] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="px-3.5 py-1.5 rounded-xl border border-[#DCE2EE] bg-white text-xs font-semibold text-[#0F1A33] hover:bg-[#F6F8FC] hover:border-[#2F49D1] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#E8A33D]"
                     onClick={() => setSelectedHospital(h)}
                     id={`edit-hospital-${h.id}`}
                   >
@@ -230,7 +223,7 @@ export function HospitalTable({
                   </button>
                   {h.updated_by && (
                     <span
-                      className="text-[11px] text-slate-400 truncate max-w-[140px]"
+                      className="text-[11px] text-[#5A657C] truncate max-w-[140px]"
                       title={`Updated by: ${h.updated_by}`}
                     >
                       By {h.updated_by}
@@ -249,10 +242,9 @@ export function HospitalTable({
           hospital={activeHospital}
           isOpen={Boolean(activeHospital)}
           onClose={() => setSelectedHospital(null)}
+          onLatestLoaded={(latest) => setSelectedHospital(latest)}
         />
       )}
     </section>
   );
 }
-
-export const HospitalCards = HospitalTable;

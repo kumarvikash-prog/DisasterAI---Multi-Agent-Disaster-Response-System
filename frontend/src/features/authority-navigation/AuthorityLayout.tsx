@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { BrandMark } from "../../shared/components/BrandMark";
 import { useAuthContext } from "../auth/AuthContext";
 import {
   LayoutDashboardIcon,
@@ -53,35 +54,30 @@ export function AuthorityLayout() {
   };
 
   return (
-    <div className="min-h-dvh w-full flex bg-[#F3F6FA] text-[#172B45] font-sans">
-      {/* Desktop Left Sidebar (Screen 3 Reference) */}
+    <div className="min-h-dvh w-full flex bg-[#F6F8FC] text-[#0F1A33] font-sans">
+      {/* Desktop Left Sidebar */}
       <aside
-        className={`border-r border-[#DFE6EF] bg-white hidden md:flex flex-col shrink-0 h-dvh sticky top-0 transition-all duration-200 ease-in-out ${
+        className={`border-r border-[#DCE2EE] bg-white hidden md:flex flex-col shrink-0 h-dvh sticky top-0 transition-all duration-200 ease-in-out ${
           isSidebarCollapsed
             ? "w-0 p-0 border-r-0 overflow-hidden opacity-0 pointer-events-none"
             : "w-64 overflow-hidden opacity-100"
         }`}
         aria-hidden={isSidebarCollapsed}
       >
-        {/* Scrollable nav area — grows to fill available space and scrolls when overflow */}
         <div className="flex-1 overflow-y-auto min-w-[216px] p-5 pb-0 space-y-6">
           {/* Brand Logo & Collapse Toggle */}
           <div className="flex items-center justify-between px-2 py-1">
             <Link
               to="/authority"
-              className="flex items-center gap-3 min-w-0 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
+              className="flex items-center gap-2.5 min-w-0 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8A33D] rounded-xl"
               title="Go to Dashboard"
             >
-              <img
-                src="/favicon.png"
-                alt="DisasterAI Logo"
-                className="w-9 h-9 object-contain shrink-0 transition-transform group-hover:scale-105"
-              />
+              <BrandMark />
               <div className="min-w-0">
-                <span className="font-bold text-lg tracking-tight block text-[#172B45] group-hover:text-blue-700 transition-colors truncate">
+                <span className="font-semibold text-base tracking-tight block text-[#0F1A33] group-hover:text-[#1E2F8F] transition-colors truncate">
                   DisasterAI
                 </span>
-                <span className="text-xs text-slate-500 font-medium block -mt-0.5 truncate">
+                <span className="text-xs text-[#46526B] font-medium block -mt-0.5 truncate">
                   Response Coordination
                 </span>
               </div>
@@ -89,7 +85,7 @@ export function AuthorityLayout() {
             <button
               type="button"
               onClick={toggleSidebar}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 ml-1"
+              className="p-1.5 rounded-lg text-[#46526B] hover:text-[#0F1A33] hover:bg-[#F6F8FC] transition-colors cursor-pointer shrink-0 ml-1"
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
             >
@@ -99,7 +95,7 @@ export function AuthorityLayout() {
 
           {/* Navigation Items */}
           <div>
-            <div className="px-3 mb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="px-3 mb-2 text-[11px] font-semibold text-[#5A657C] uppercase tracking-wider">
               OPERATIONS
             </div>
             <nav className="space-y-1" aria-label="Authority navigation">
@@ -110,8 +106,8 @@ export function AuthorityLayout() {
                 className={({ isActive }) =>
                   `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     isActive
-                      ? "bg-blue-50 text-blue-700 font-bold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-[#EDF2FD] text-[#1E2F8F]"
+                      : "text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33]"
                   }`
                 }
               >
@@ -125,8 +121,8 @@ export function AuthorityLayout() {
                 className={({ isActive }) =>
                   `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     isActive
-                      ? "bg-blue-50 text-blue-700 font-bold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-[#EDF2FD] text-[#1E2F8F]"
+                      : "text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33]"
                   }`
                 }
               >
@@ -136,9 +132,9 @@ export function AuthorityLayout() {
 
               <a
                 href="/authority#live-map"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33] transition-colors"
               >
-                <MapPinIcon size={18} className="text-slate-400" />
+                <MapPinIcon size={18} className="text-[#5A657C]" />
                 <span>Live Map</span>
               </a>
 
@@ -148,8 +144,8 @@ export function AuthorityLayout() {
                 className={({ isActive }) =>
                   `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     isActive
-                      ? "bg-blue-50 text-blue-700 font-bold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-[#EDF2FD] text-[#1E2F8F]"
+                      : "text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33]"
                   }`
                 }
               >
@@ -163,8 +159,8 @@ export function AuthorityLayout() {
                 className={({ isActive }) =>
                   `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     isActive
-                      ? "bg-blue-50 text-blue-700 font-bold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-[#EDF2FD] text-[#1E2F8F]"
+                      : "text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33]"
                   }`
                 }
               >
@@ -174,73 +170,70 @@ export function AuthorityLayout() {
 
               <a
                 href="/authority#ai-recommendations"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33] transition-colors"
               >
-                <SparklesIcon size={18} className="text-slate-400" />
+                <SparklesIcon size={18} className="text-[#5A657C]" />
                 <span>AI Recommendations</span>
               </a>
 
               <a
                 href="/authority#incidents"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#46526B] hover:bg-[#F6F8FC] hover:text-[#0F1A33] transition-colors"
               >
-                <HistoryIcon size={18} className="text-slate-400" />
+                <HistoryIcon size={18} className="text-[#5A657C]" />
                 <span>History & Audit</span>
               </a>
 
-              <div className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-400 cursor-not-allowed">
-                <SettingsIcon size={18} className="text-slate-300" />
+              <div className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#7A869D] cursor-not-allowed">
+                <SettingsIcon size={18} className="text-[#9AA5B8]" />
                 <span>Settings</span>
               </div>
             </nav>
           </div>
         </div>
 
-        {/* Profile card is always visible at bottom — not inside the scrollable div */}
+        {/* Profile card */}
         <div className="shrink-0 p-5 pt-3 min-w-[216px]">
-        <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#DFE6EF] flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
-              <Building2Icon size={16} />
+          <div className="bg-[#F6F8FC] rounded-2xl p-3 border border-[#DCE2EE] flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#EDF2FD] text-[#1E2F8F] flex items-center justify-center font-semibold text-xs shrink-0">
+                <Building2Icon size={16} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#0F1A33] truncate">Control Room</div>
+                <div className="text-[11px] text-[#46526B] font-medium truncate">{user?.name || "Disaster Authority"}</div>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#172B45] truncate">Control Room</div>
-              <div className="text-[10px] text-slate-500 font-medium truncate">{user?.name || "Disaster Authority"}</div>
-            </div>
+            <button
+              type="button"
+              id="authority-logout"
+              onClick={handleLogout}
+              className="text-xs font-semibold text-[#46526B] hover:text-[#B42318] px-2 py-1 rounded transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              Exit
+            </button>
           </div>
-          <button
-            type="button"
-            id="authority-logout"
-            onClick={handleLogout}
-            className="text-xs font-semibold text-slate-500 hover:text-red-600 px-2 py-1 rounded transition-colors"
-            title="Sign out"
-          >
-            Exit
-          </button>
-        </div>
         </div>
       </aside>
 
       {/* Main Workspace Canvas */}
       <div className="flex-1 min-w-0 flex flex-col min-h-dvh">
-        {/* Top Header Bar (Screen 3) */}
-        <header className="flex items-center justify-between px-4 md:px-8 py-3.5 bg-white/80 backdrop-blur border-b border-[#DFE6EF] sticky top-0 z-20">
-          <div className="flex items-center gap-3 text-xs text-slate-500 font-medium min-w-0">
+        {/* Top Header Bar */}
+        <header className="flex items-center justify-between px-4 md:px-8 py-3.5 bg-white border-b border-[#DCE2EE] sticky top-0 z-20">
+          <div className="flex items-center gap-3 text-xs text-[#46526B] font-medium min-w-0">
             <Link
               to="/authority"
               className="md:hidden flex items-center shrink-0 cursor-pointer"
               title="Go to Dashboard"
+              aria-label="DisasterAI dashboard"
             >
-              <img
-                src="/favicon.png"
-                alt="DisasterAI Logo"
-                className="w-7 h-7 object-contain"
-              />
+              <BrandMark />
             </Link>
             <button
               type="button"
               onClick={toggleSidebar}
-              className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 shadow-2xs transition-colors cursor-pointer shrink-0"
+              className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[#46526B] hover:text-[#0F1A33] hover:bg-[#F6F8FC] border border-[#DCE2EE] transition-colors cursor-pointer shrink-0"
               title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               id="authority-sidebar-toggle"
@@ -248,25 +241,25 @@ export function AuthorityLayout() {
               {isSidebarCollapsed ? <PanelLeftOpenIcon size={18} /> : <PanelLeftCloseIcon size={18} />}
             </button>
             <div className="flex items-center gap-2 truncate">
-              <span className="font-semibold text-slate-700">Control Room</span>
+              <span className="font-semibold text-[#33405C]">Control Room</span>
               <span>&gt;</span>
-              <span className="text-blue-700 font-bold">{getSubpageTitle()}</span>
+              <span className="text-[#1E2F8F] font-semibold">{getSubpageTitle()}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-3.5">
-            <div className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <div className="bg-[#EEF9F3] text-[#11643D] border border-[#A7DFC5] text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
               <span>System Online</span>
             </div>
 
-            <span className="text-xs text-slate-400 hidden sm:inline">
+            <span className="text-xs text-[#5A657C] hidden sm:inline">
               Live synchronized
             </span>
 
             <button
               type="button"
-              className="w-8 h-8 rounded-full border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:border-slate-300"
+              className="w-8 h-8 rounded-full border border-[#DCE2EE] flex items-center justify-center text-[#46526B] hover:text-[#0F1A33]"
               title="Notifications"
             >
               <BellIcon size={16} />
@@ -275,7 +268,7 @@ export function AuthorityLayout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs font-medium text-slate-600 hover:text-red-600 md:hidden"
+              className="text-xs font-medium text-[#46526B] hover:text-[#B42318] md:hidden"
             >
               Sign out
             </button>
@@ -287,17 +280,17 @@ export function AuthorityLayout() {
           <Outlet />
         </main>
 
-        {/* Mobile Bottom Navigation (< 768px) */}
+        {/* Mobile Bottom Navigation */}
         <nav
           aria-label="Mobile authority navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DFE6EF] px-3 py-2 flex items-center justify-around shadow-lg"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#DCE2EE] px-3 py-2 flex items-center justify-around"
         >
           <NavLink
             to="/authority"
             end
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
-                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+                isActive ? "text-[#2F49D1]" : "text-[#5A657C] hover:text-[#0F1A33]"
               }`
             }
           >
@@ -309,7 +302,7 @@ export function AuthorityLayout() {
             to="/authority/incidents"
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
-                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+                isActive ? "text-[#2F49D1]" : "text-[#5A657C] hover:text-[#0F1A33]"
               }`
             }
           >
@@ -321,7 +314,7 @@ export function AuthorityLayout() {
             to="/authority/resources"
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
-                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+                isActive ? "text-[#2F49D1]" : "text-[#5A657C] hover:text-[#0F1A33]"
               }`
             }
           >
@@ -333,7 +326,7 @@ export function AuthorityLayout() {
             to="/authority/hospitals"
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors ${
-                isActive ? "text-blue-700 font-bold" : "text-slate-500 hover:text-slate-800"
+                isActive ? "text-[#2F49D1]" : "text-[#5A657C] hover:text-[#0F1A33]"
               }`
             }
           >

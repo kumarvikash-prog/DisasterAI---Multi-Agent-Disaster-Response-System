@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInRouterContext, useSearchParams } from "react-router-dom";
+import { MetricCounters } from "../../shared/components/MetricCounters";
 import { ApiRequestError } from "../../shared/api/client";
 import {
   approveIncident,
@@ -25,34 +26,34 @@ const PAGE_SIZE = 50;
 function getStatusBadgeClasses(status: string): string {
   switch (status) {
     case "ANALYZING":
-      return "bg-blue-50 border border-blue-200 text-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.1)]";
+      return "bg-[#EDF2FD] border border-[#BDD0F6] text-[#1E2F8F]";
     case "PENDING_REVIEW":
-      return "bg-amber-50 border border-amber-200 text-amber-700";
+      return "bg-[#FFF8EB] border border-[#F1D4A5] text-[#8F530B]";
     case "SUBMITTED":
-      return "bg-slate-100 border border-slate-200 text-slate-600";
+      return "bg-[#F1F4FA] border border-[#DCE2EE] text-[#46526B]";
     case "DISPATCHED":
-      return "bg-sky-50 border border-sky-200 text-sky-700";
+      return "bg-[#EDF2FD] border border-[#BDD0F6] text-[#1E2F8F]";
     case "RESOLVED":
-      return "bg-emerald-50 border border-emerald-200 text-emerald-700";
+      return "bg-[#EEF9F3] border border-[#A7DFC5] text-[#11643D]";
     case "REJECTED":
-      return "bg-red-50 border border-red-200 text-red-600";
+      return "bg-[#FDF2F2] border border-[#F5C2C0] text-[#B42318]";
     default:
-      return "bg-slate-100 border border-slate-200 text-slate-600";
+      return "bg-[#F1F4FA] border border-[#DCE2EE] text-[#46526B]";
   }
 }
 
 function getUrgencyBadgeClasses(urgency?: string | null): string {
   switch (urgency?.toUpperCase()) {
     case "CRITICAL":
-      return "bg-red-50 text-red-600 border border-red-200";
+      return "bg-[#FDF2F2] text-[#B42318] border border-[#F5C2C0]";
     case "HIGH":
-      return "bg-orange-50 text-orange-600 border border-orange-200";
+      return "bg-[#FFF4ED] text-[#9A3412] border border-[#F6CFB8]";
     case "MEDIUM":
-      return "bg-amber-50 text-amber-700 border border-amber-200";
+      return "bg-[#FFF8EB] text-[#8F530B] border border-[#F1D4A5]";
     case "LOW":
-      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+      return "bg-[#EEF9F3] text-[#11643D] border border-[#A7DFC5]";
     default:
-      return "bg-slate-100 text-slate-600 border border-slate-200";
+      return "bg-[#F1F4FA] text-[#46526B] border border-[#DCE2EE]";
   }
 }
 
@@ -464,40 +465,39 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
   }, [incidents, tab, searchQuery]);
 
   return (
-    <section className="flex flex-col gap-6 w-full min-w-0 text-[#172B45]" id="incidents">
+    <section className="flex flex-col gap-6 w-full min-w-0 text-[#0F1A33]" id="incidents">
       <span id="incident-queue" className="sr-only" />
       {/* Header Area */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between flex-wrap gap-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172B45] tracking-tight m-0">Incident Operations</h1>
-            <span className="bg-blue-50 border border-blue-200 text-[#245BD7] text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full uppercase">LIVE TRIAGE</span>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-[#0F1A33] tracking-tight m-0">Incident Operations</h1>
+            <span className="bg-[#EDF2FD] border border-[#BDD0F6] text-[#1E2F8F] text-[11px] font-semibold tracking-wider px-2.5 py-0.5 rounded-full uppercase">LIVE TRIAGE</span>
           </div>
-          <p className="text-sm text-slate-500 m-0">
+          <p className="text-sm text-[#46526B] m-0">
             AI analysis is advisory and always requires authority review.
           </p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-800">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#22c55e] animate-pulse" />
+          <div className="inline-flex items-center gap-2 bg-[#EDF2FD] border border-[#BDD0F6] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E2F8F]">
+            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
             <span>
               {hasAnalyzing ? "AI Processing Active (Syncing 3s)" : "Live Feed Active (8s)"}
             </span>
           </div>
           {lastUpdatedAt && (
-            <span className="text-xs text-slate-500 inline-flex items-center">
+            <span className="text-xs text-[#46526B] inline-flex items-center font-mono tabular-nums">
               Updated {lastUpdatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           )}
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 bg-white border border-[#DFE6EF] rounded-lg text-xs font-semibold text-[#172B45] px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1.5 bg-white border border-[#DCE2EE] rounded-lg text-xs font-semibold text-[#0F1A33] px-3 py-1.5 hover:bg-[#F6F8FC] hover:border-[#A9B7D6] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer min-h-[36px]"
             onClick={() => void load(true)}
             disabled={isLoading}
             aria-label="Refresh incident queue"
           >
-            <span>🔄</span>
             <span>{isLoading ? "Refreshing..." : "Refresh"}</span>
           </button>
         </div>
@@ -505,8 +505,8 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
 
       {/* Error Alert Bar */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700 flex items-center justify-between shadow-sm" role="alert">
-          <span>⚠️ {error}</span>
+        <div className="bg-[#FDF2F2] border border-[#F5C2C0] rounded-lg px-4 py-3 text-sm text-[#B42318] flex items-center justify-between" role="alert">
+          <span>{error}</span>
           <button
             type="button"
             onClick={() => setError("")}
@@ -518,142 +518,106 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
       )}
 
       {/* Metrics Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
-            <span>Total Incidents</span>
-            <span className="text-base">📋</span>
-          </div>
-          <div className="text-3xl font-extrabold text-[#172B45] font-mono leading-tight">
-            {isLoading && incidents.length === 0 ? (
-              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
-            ) : (
-              metrics.total
-            )}
-          </div>
-          <div className="text-xs text-slate-500">Reported emergencies</div>
-        </div>
-
-        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
-            <span>In AI Triage</span>
-            <span className="text-base">⏳</span>
-          </div>
-          <div className="text-3xl font-extrabold text-indigo-500 font-mono leading-tight">
-            {isLoading && incidents.length === 0 ? (
-              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
-            ) : (
-              metrics.analyzing
-            )}
-          </div>
-          <div className="text-xs text-slate-500">Active model extraction</div>
-        </div>
-
-        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
-            <span>Pending Review</span>
-            <span className="text-base">⚡</span>
-          </div>
-          <div className="text-3xl font-extrabold text-amber-500 font-mono leading-tight">
-            {isLoading && incidents.length === 0 ? (
-              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
-            ) : (
-              metrics.pendingReview
-            )}
-          </div>
-          <div className="text-xs text-slate-500">Awaiting dispatch review</div>
-        </div>
-
-        <div className="bg-white border border-[#DFE6EF] rounded-xl p-4 sm:p-5 flex flex-col gap-1 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
-            <span>Manual Review</span>
-            <span className="text-base">⚠️</span>
-          </div>
-          <div
-            className={`text-3xl font-extrabold font-mono leading-tight ${metrics.manualReview > 0 ? "text-red-500" : "text-slate-400"}`}
-          >
-            {isLoading && incidents.length === 0 ? (
-              <span className="inline-block w-8 h-7 bg-slate-200 rounded animate-pulse" />
-            ) : (
-              metrics.manualReview
-            )}
-          </div>
-          <div className="text-xs text-slate-500">Fallback intervention needed</div>
-        </div>
-      </div>
+      <MetricCounters
+        ariaLabel="Incident queue summary counters"
+        items={[
+          {
+            label: "Total Incidents",
+            value: isLoading && incidents.length === 0 ? "—" : metrics.total,
+            subtext: "Reported emergencies",
+          },
+          {
+            label: "In AI Triage",
+            value: isLoading && incidents.length === 0 ? "—" : metrics.analyzing,
+            valueColor: "#2F49D1",
+            subtext: "Active model extraction",
+          },
+          {
+            label: "Pending Review",
+            value: isLoading && incidents.length === 0 ? "—" : metrics.pendingReview,
+            valueColor: "#8F530B",
+            subtext: "Awaiting dispatch review",
+          },
+          {
+            label: "Manual Review",
+            value: isLoading && incidents.length === 0 ? "—" : metrics.manualReview,
+            valueColor: metrics.manualReview > 0 ? "#B42318" : "#5A657C",
+            subtext: "Fallback intervention needed",
+          },
+        ]}
+      />
 
       {/* Controls Bar: Filter Tabs & Dropdowns & Search */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-[#EEF2F6] border border-[#DFE6EF] p-1 rounded-xl overflow-x-auto max-w-full" role="tablist">
+        <div className="flex items-center gap-1.5 bg-[#EDF1F8] border border-[#DCE2EE] p-1 rounded-xl overflow-x-auto max-w-full" role="tablist">
           <button
             type="button"
             className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               tab === "ALL"
-                ? "bg-[#245BD7] text-white font-bold shadow-sm"
-                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+                ? "bg-[#2F49D1] text-white"
+                : "bg-transparent text-[#46526B] hover:text-[#0F1A33] hover:bg-black/5"
             }`}
             onClick={() => setTab("ALL")}
           >
             <span>All Incidents</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "ALL" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.total}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums ${tab === "ALL" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.total}</span>
           </button>
           <button
             type="button"
             className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               tab === "ANALYZING"
-                ? "bg-[#245BD7] text-white font-bold shadow-sm"
-                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+                ? "bg-[#2F49D1] text-white"
+                : "bg-transparent text-[#46526B] hover:text-[#0F1A33] hover:bg-black/5"
             }`}
             onClick={() => setTab("ANALYZING")}
           >
             <span>Analyzing</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "ANALYZING" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.analyzing}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums ${tab === "ANALYZING" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.analyzing}</span>
           </button>
           <button
             type="button"
             className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               tab === "PENDING_REVIEW"
-                ? "bg-[#245BD7] text-white font-bold shadow-sm"
-                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+                ? "bg-[#2F49D1] text-white"
+                : "bg-transparent text-[#46526B] hover:text-[#0F1A33] hover:bg-black/5"
             }`}
             onClick={() => setTab("PENDING_REVIEW")}
           >
             <span>Pending Review</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "PENDING_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.pendingReview}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums ${tab === "PENDING_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.pendingReview}</span>
           </button>
           <button
             type="button"
             className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               tab === "SUBMITTED"
-                ? "bg-[#245BD7] text-white font-bold shadow-sm"
-                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+                ? "bg-[#2F49D1] text-white"
+                : "bg-transparent text-[#46526B] hover:text-[#0F1A33] hover:bg-black/5"
             }`}
             onClick={() => setTab("SUBMITTED")}
           >
             <span>Submitted</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "SUBMITTED" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.submitted}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums ${tab === "SUBMITTED" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.submitted}</span>
           </button>
           <button
             type="button"
             className={`border-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               tab === "MANUAL_REVIEW"
-                ? "bg-[#245BD7] text-white font-bold shadow-sm"
-                : "bg-transparent text-slate-600 hover:text-[#172B45] hover:bg-black/5"
+                ? "bg-[#2F49D1] text-white"
+                : "bg-transparent text-[#46526B] hover:text-[#0F1A33] hover:bg-black/5"
             }`}
             onClick={() => setTab("MANUAL_REVIEW")}
           >
             <span>Needs Manual Review</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === "MANUAL_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.manualReview}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums ${tab === "MANUAL_REVIEW" ? "bg-white/20 text-white" : "bg-black/8 text-inherit"}`}>{metrics.manualReview}</span>
           </button>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center bg-white border border-[#DFE6EF] rounded-xl px-3 py-2 gap-2 min-w-[240px] shadow-sm hover:border-slate-300 focus-within:border-[#245BD7] focus-within:ring-2 focus-within:ring-[#245BD7]/15 transition-all">
-            <span className="text-slate-400 text-xs">🔍</span>
+          <div className="flex items-center bg-white border border-[#DCE2EE] rounded-xl px-3 py-2 gap-2 min-w-[240px] hover:border-[#A9B7D6] focus-within:border-[#2F49D1] focus-within:ring-2 focus-within:ring-[#E8A33D]/40 transition-colors">
             <input
               type="text"
               aria-label="Search incidents by code, hazard, or location"
-              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm w-full placeholder:text-slate-400"
+              className="bg-transparent border-0 outline-none text-[#0F1A33] text-xs sm:text-sm w-full placeholder:text-[#5A657C]"
               placeholder="Search code, hazard, location..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -662,17 +626,17 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="bg-transparent border-0 text-slate-400 hover:text-slate-600 cursor-pointer text-xs"
+                className="bg-transparent border-0 text-[#5A657C] hover:text-[#0F1A33] cursor-pointer text-xs"
               >
                 ✕
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 bg-white border border-[#DFE6EF] rounded-xl px-3 py-1.5 shadow-sm">
+          <div className="flex items-center gap-2 bg-white border border-[#DCE2EE] rounded-xl px-3 py-1.5">
             <select
               aria-label="Filter by priority"
-              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm py-1 cursor-pointer"
+              className="bg-transparent border-0 outline-none text-[#0F1A33] text-xs sm:text-sm py-1 cursor-pointer"
               value={priorityFilter}
               onChange={(event) => setPriority(event.target.value)}
             >
@@ -683,10 +647,10 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                 </option>
               ))}
             </select>
-            <span className="text-slate-300">|</span>
+            <span className="text-[#DCE2EE]">|</span>
             <select
               aria-label="Filter by hazard"
-              className="bg-transparent border-0 outline-none text-[#172B45] text-xs sm:text-sm py-1 cursor-pointer"
+              className="bg-transparent border-0 outline-none text-[#0F1A33] text-xs sm:text-sm py-1 cursor-pointer"
               value={hazardFilter}
               onChange={(event) => setHazard(event.target.value)}
             >
@@ -713,28 +677,27 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
       <div className={selectedIncident ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,1fr)] gap-5 items-start w-full min-w-0" : undefined}>
         <div className={selectedIncident ? "min-w-0 flex flex-col" : undefined}>
           {/* Table Card */}
-          <div className="bg-white border border-[#DFE6EF] rounded-2xl overflow-hidden shadow-sm">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-[#DFE6EF]">
-              <span className="text-sm font-bold text-[#172B45]">Incident Queue</span>
-              <span className="text-xs text-slate-500">
+          <div className="bg-white border border-[#DCE2EE] rounded-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 bg-[#F6F8FC] border-b border-[#DCE2EE]">
+              <span className="text-sm font-semibold text-[#0F1A33]">Incident Queue</span>
+              <span className="text-xs text-[#46526B] font-mono tabular-nums">
                 Showing {filteredIncidents.length} incidents on page {page + 1}
               </span>
             </div>
 
             {isLoading && incidents.length === 0 ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                <div className="w-8 h-8 border-2 border-[#245BD7] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                <div className="text-base font-bold text-[#172B45]">Loading incident queue...</div>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-md m-0">
-                  Retrieving real-time incident reports and triage data.
+                <div className="w-7 h-7 border-2 border-[#2F49D1] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <div className="text-base font-semibold text-[#0F1A33]">Loading incident queue...</div>
+                <p className="text-xs sm:text-sm text-[#46526B] max-w-md m-0">
+                  Retrieving incident reports and triage data.
                 </p>
               </div>
             ) : incidents.length === 0 ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-                <div className="text-3xl">🛡️</div>
-                <div className="text-base font-bold text-[#172B45]">No incidents reported yet.</div>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-md m-0">
-                  Incoming reports from citizens will appear here in real time.
+                <div className="text-base font-semibold text-[#0F1A33]">No incidents reported yet.</div>
+                <p className="text-xs sm:text-sm text-[#46526B] max-w-md m-0">
+                  Incoming reports from citizens will appear here automatically.
                 </p>
               </div>
             ) : (
@@ -742,14 +705,14 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                 <table className="w-full border-collapse text-left text-xs sm:text-sm">
                   <thead>
                     <tr>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Incident</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Priority</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">People</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Status</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Analysis</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Location</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Emergency Description</th>
-                      <th className="px-4 py-3 bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-[#DFE6EF] whitespace-nowrap">Action</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Incident</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Priority</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">People</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Status</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Analysis</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Location</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Emergency Description</th>
+                      <th className="px-4 py-3 bg-[#F6F8FC] text-[#46526B] font-semibold text-[11px] uppercase tracking-wider border-b border-[#DCE2EE] whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -761,19 +724,19 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                       return (
                         <tr
                           key={incident.id}
-                          className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${
-                            isNewlyAdded ? "animate-highlight-fade" : ""
-                          } ${isSelected ? "!bg-[#EAF1FF] shadow-[inset_3px_0_0_#245BD7]" : ""}`}
+                          className={`cursor-pointer transition-colors hover:bg-[#F6F8FC] ${
+                            isNewlyAdded ? "bg-[#F5F8FE]" : ""
+                          } ${isSelected ? "!bg-[#EDF2FD] shadow-[inset_3px_0_0_#2F49D1]" : ""}`}
                           onClick={() => handleSelectIncident(incident)}
                         >
                           {/* Incident Code & Time */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
                             <div className="flex flex-col gap-1">
-                              <span className="font-mono text-xs font-bold text-[#245BD7] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md inline-block whitespace-nowrap tracking-wide">
+                              <span className="font-mono text-xs font-semibold text-[#1E2F8F] bg-[#EDF2FD] border border-[#BDD0F6] px-2 py-0.5 rounded-md inline-block whitespace-nowrap tracking-wide">
                                 {incident.code}
                               </span>
                               <span
-                                className="text-[11px] text-slate-400 whitespace-nowrap"
+                                className="text-[11px] text-[#5A657C] whitespace-nowrap font-mono tabular-nums"
                                 title={formatExactDateTime(incident.created_at, true)}
                               >
                                 {formatIncidentTimestamp(incident.created_at)}
@@ -782,8 +745,8 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Priority */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
-                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold tracking-wider uppercase whitespace-nowrap ${getUrgencyBadgeClasses(incident.effective_priority_level)}`}>
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
+                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold tracking-wider uppercase whitespace-nowrap tabular-nums ${getUrgencyBadgeClasses(incident.effective_priority_level)}`}>
                               {incident.effective_priority_level || "Pending"}
                               {incident.priority_score !== null && incident.priority_score !== undefined
                                 ? ` · ${incident.priority_score}`
@@ -791,44 +754,43 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                             </span>
                           </td>
 
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle font-medium">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle font-medium tabular-nums">
                             {incident.people_count === null ? "Unknown" : incident.people_count}
                           </td>
 
                           {/* Status */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide whitespace-nowrap ${getStatusBadgeClasses(incident.status)}`}>
                               {incident.status === "ANALYZING" && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#2F49D1]" />
                               )}
                               {incident.status}
                             </span>
                           </td>
 
                           {/* Analysis Column */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
                             <div className="flex flex-col gap-1.5 max-w-[280px]">
                               {incident.status === "ANALYZING" ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                                <span className="inline-flex items-center gap-1.5 text-xs text-[#1E2F8F] bg-[#EDF2FD] border border-[#BDD0F6] px-2.5 py-1 rounded-md">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#2F49D1]" />
                                   AI analysis in progress...
                                 </span>
                               ) : incident.needs_manual_review ? (
-                                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-md">
-                                  <span>⚠️</span>
+                                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B42318] bg-[#FDF2F2] border border-[#F5C2C0] px-2.5 py-1 rounded-md">
                                   <span>Analysis failed — enter details manually</span>
                                 </div>
                               ) : incident.hazard_types && incident.hazard_types.length > 0 ? (
                                 <>
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {incident.urgency && (
-                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold tracking-wider uppercase whitespace-nowrap ${getUrgencyBadgeClasses(incident.urgency)}`}>
+                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold tracking-wider uppercase whitespace-nowrap ${getUrgencyBadgeClasses(incident.urgency)}`}>
                                         {incident.urgency}
                                       </span>
                                     )}
                                     {incident.people_count !== null && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
-                                        👥 {incident.people_count}
+                                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E2F8F] bg-[#EDF2FD] border border-[#BDD0F6] px-2 py-0.5 rounded-md tabular-nums">
+                                        {incident.people_count} affected
                                       </span>
                                     )}
                                   </div>
@@ -836,7 +798,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                                     {incident.hazard_types.map((h) => {
                                       const info = getHazardInfo(h);
                                       return (
-                                        <span key={h} className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                                        <span key={h} className="inline-flex items-center gap-1 text-xs font-medium text-[#33405C] bg-[#F1F4FA] border border-[#DCE2EE] px-2 py-0.5 rounded-md">
                                           <span>{info.icon}</span>
                                           <span>{info.label}</span>
                                         </span>
@@ -845,7 +807,7 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                                   </div>
                                 </>
                               ) : (
-                                <span className="text-slate-400 text-xs">
+                                <span className="text-[#5A657C] text-xs">
                                   {incident.status === "SUBMITTED"
                                     ? "Queued for analysis..."
                                     : "— · —"}
@@ -855,17 +817,16 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Location */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
-                            <div className="flex items-start gap-1.5 text-xs text-slate-600 max-w-[220px] leading-relaxed">
-                              <span>📍</span>
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
+                            <div className="flex items-start gap-1.5 text-xs text-[#46526B] max-w-[220px] leading-relaxed">
                               <span>{incident.location_text || "—"}</span>
                             </div>
                           </td>
 
                           {/* Emergency Description */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
                             <div
-                              className="max-w-[480px] min-w-[240px] text-xs leading-relaxed text-[#172B45] break-words whitespace-pre-wrap"
+                              className="max-w-[480px] min-w-[240px] text-xs leading-relaxed text-[#0F1A33] break-words whitespace-pre-wrap"
                               title={incident.description || incident.summary || ""}
                             >
                               {incident.description || incident.summary || "—"}
@@ -873,12 +834,12 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                           </td>
 
                           {/* Action */}
-                          <td className="px-4 py-3.5 border-b border-slate-100 text-[#172B45] align-middle">
+                          <td className="px-4 py-3.5 border-b border-[#E6EAF3] text-[#0F1A33] align-middle">
                             <div className="flex items-center gap-2 whitespace-nowrap">
                               {incident.needs_manual_review && (
                                 <button
                                   type="button"
-                                  className="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 text-red-600 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer hover:bg-red-100 hover:text-red-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                                  className="inline-flex items-center gap-1.5 bg-[#FDF2F2] border border-[#F5C2C0] text-[#B42318] rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer hover:bg-[#FCE8E6] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     void handleRetry(incident);
@@ -886,13 +847,12 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
                                   disabled={isRetrying}
                                   title="Re-run AI analysis pipeline"
                                 >
-                                  <span>🔄</span>
                                   <span>{isRetrying ? "Retrying..." : "Retry AI analysis"}</span>
                                 </button>
                               )}
                               <button
                                 type="button"
-                                className="bg-blue-50 border border-blue-200 text-[#245BD7] rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer hover:bg-blue-100 hover:text-blue-700 transition-colors"
+                                className="bg-[#EDF2FD] border border-[#BDD0F6] text-[#1E2F8F] rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer hover:bg-[#E1EAFC] transition-colors"
                                 onClick={() => handleSelectIncident(incident)}
                               >
                                 {isSelected ? "Selected ✓" : "Details"}
@@ -908,21 +868,21 @@ function IncidentQueueInternal({ searchParams, setSearchParams }: IncidentQueueI
             )}
 
             {/* Pagination Bar */}
-            <div className="flex items-center justify-end gap-3 px-4 sm:px-5 py-3 border-t border-[#DFE6EF] bg-slate-50/80">
+            <div className="flex items-center justify-end gap-3 px-4 sm:px-5 py-3 border-t border-[#DCE2EE] bg-[#F6F8FC]">
               <button
                 type="button"
-                className="bg-white border border-[#DFE6EF] rounded-lg text-[#172B45] text-xs font-semibold px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="bg-white border border-[#DCE2EE] rounded-lg text-[#0F1A33] text-xs font-semibold px-3 py-1.5 hover:bg-[#F1F4FA] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 onClick={() => setPage(page - 1)}
                 disabled={page === 0 || isLoading}
               >
                 ← Previous
               </button>
-              <span className="text-xs text-slate-500 font-medium">
+              <span className="text-xs text-[#46526B] font-medium tabular-nums">
                 Page {page + 1}
               </span>
               <button
                 type="button"
-                className="bg-white border border-[#DFE6EF] rounded-lg text-[#172B45] text-xs font-semibold px-3 py-1.5 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="bg-white border border-[#DCE2EE] rounded-lg text-[#0F1A33] text-xs font-semibold px-3 py-1.5 hover:bg-[#F1F4FA] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 onClick={() => setPage(page + 1)}
                 disabled={incidents.length < PAGE_SIZE || isLoading}
               >

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 import { ApiRequestError } from "../../shared/api/client";
+import { MetricCounters } from "../../shared/components/MetricCounters";
 import { resourcesApi } from "../resources/api";
 import {
   RESOURCE_TYPE_LABELS,
@@ -21,15 +22,15 @@ import {
 function getPriorityBadgeClasses(priority?: string | null): string {
   switch (priority?.toUpperCase()) {
     case "CRITICAL":
-      return "text-red-700 bg-red-50 border border-red-200";
+      return "text-[#B42318] bg-[#FDF2F2] border border-[#F5C2C0]";
     case "HIGH":
-      return "text-amber-700 bg-amber-50 border border-amber-200";
+      return "text-[#9A3412] bg-[#FFF4ED] border border-[#F6CFB8]";
     case "MEDIUM":
-      return "text-yellow-700 bg-yellow-50 border border-yellow-200";
+      return "text-[#8F530B] bg-[#FFF8EB] border border-[#F1D4A5]";
     case "LOW":
-      return "text-emerald-700 bg-emerald-50 border border-emerald-200";
+      return "text-[#11643D] bg-[#EEF9F3] border border-[#A7DFC5]";
     default:
-      return "text-slate-700 bg-slate-50 border border-slate-200";
+      return "text-[#46526B] bg-[#F1F4FA] border border-[#DCE2EE]";
   }
 }
 
@@ -86,11 +87,9 @@ export function AuthorityDashboard() {
     }
   };
 
-
   useEffect(() => {
     void fetchData();
 
-    // 8s polling to match Master Implementation Plan, pausing when tab is backgrounded
     const intervalId = window.setInterval(() => {
       if (!document.hidden) {
         void fetchData();
@@ -115,20 +114,20 @@ export function AuthorityDashboard() {
     resourceSummary?.types.some((t) => (t.needed ?? 0) > t.available) ?? false;
 
   return (
-    <div className="space-y-6 w-full text-[#172B45]">
-      {/* Page Header (Screen 3 Reference) */}
+    <div className="space-y-6 w-full text-[#0F1A33]">
+      {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-[#172B45] tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-semibold text-[#0F1A33] tracking-tight">
             Operations overview
           </h1>
-          <p className="text-sm md:text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-[#46526B] mt-1">
             Prioritize incidents. Review recommendations. Coordinate the response.
           </p>
         </div>
         <a
           href="/authority/incidents"
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-[#DFE6EF] rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors self-start md:self-auto"
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-[#DCE2EE] rounded-xl text-sm font-semibold text-[#0F1A33] hover:bg-[#F6F8FC] hover:border-[#A9B7D6] transition-colors self-start md:self-auto min-h-[44px]"
         >
           <span>View all incidents</span>
           <span>↗</span>
@@ -136,119 +135,86 @@ export function AuthorityDashboard() {
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-700 rounded-xl text-xs border border-red-200">
+        <div className="p-4 bg-[#FDF2F2] text-[#B42318] rounded-xl text-xs border border-[#F5C2C0]">
           {error}
         </div>
       )}
 
-      {/* 4 Metric Cards (Screen 3) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Critical Incidents */}
-        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Critical Incidents</span>
-            <span className="text-red-500">
-              <AlertTriangleIcon size={18} />
-            </span>
-          </div>
-          <div className="text-3xl font-black text-red-600 mt-2 font-mono">
-            {isLoading && !stats ? "—" : (stats?.critical ?? 0)}
-          </div>
-          <div className="text-xs text-red-600/80 font-medium mt-1">
-            {stats?.critical ? `${stats.critical} require immediate attention` : "None require immediate triage"}
-          </div>
-        </div>
+      {/* Primary KPI Counters */}
+      <MetricCounters
+        ariaLabel="Operations summary counters"
+        items={[
+          {
+            label: "Critical Incidents",
+            value: isLoading && !stats ? "—" : (stats?.critical ?? 0),
+            valueColor: "#B42318",
+            subtext: stats?.critical
+              ? `${stats.critical} require immediate attention`
+              : "None require immediate triage",
+            subtextColor: stats?.critical ? "#B42318" : "#46526B",
+            icon: <AlertTriangleIcon size={18} className="text-[#B42318]" />,
+          },
+          {
+            label: "Active Incidents",
+            value: isLoading && !stats ? "—" : (stats?.active ?? 0),
+            subtext: "Pending review + Dispatched",
+            icon: <ActivityIcon size={18} className="text-[#2F49D1]" />,
+          },
+          {
+            label: "Available Resources",
+            value: resourceSummary ? String(resourceSummary.total_available).padStart(2, "0") : "—",
+            subtext: `Across ${resourceSummary?.types.length || 4} resource types`,
+            icon: <TruckIcon size={18} className="text-[#2F49D1]" />,
+          },
+          {
+            label: "Available Hospital Beds",
+            value: 143,
+            subtext: "16 ICU beds available",
+            subtextColor: "#11643D",
+            icon: <Building2Icon size={18} className="text-[#11643D]" />,
+          },
+        ]}
+      />
 
-        {/* Active Incidents */}
-        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Incidents</span>
-            <span className="text-blue-500">
-              <ActivityIcon size={18} />
-            </span>
-          </div>
-          <div className="text-3xl font-black text-[#172B45] mt-2 font-mono">
-            {isLoading && !stats ? "—" : (stats?.active ?? 0)}
-          </div>
-          <div className="text-xs text-slate-400 font-medium mt-1">
-            Pending review + Dispatched
-          </div>
-        </div>
-
-        {/* Available Resources */}
-        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Available Resources</span>
-            <span className="text-blue-600">
-              <TruckIcon size={18} />
-            </span>
-          </div>
-          <div className="text-3xl font-black text-[#172B45] mt-2 font-mono">
-            {resourceSummary ? String(resourceSummary.total_available).padStart(2, "0") : "—"}
-          </div>
-          <div className="text-xs text-slate-400 font-medium mt-1">
-            Across {resourceSummary?.types.length || 4} resource types
-          </div>
-        </div>
-
-        {/* Available Hospital Beds */}
-        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Available Hospital Beds</span>
-            <span className="text-emerald-600">
-              <Building2Icon size={18} />
-            </span>
-          </div>
-          <div className="text-3xl font-black text-[#172B45] mt-2 font-mono">
-            143
-          </div>
-          <div className="text-xs text-emerald-700 font-medium mt-1">
-            16 ICU beds available
-          </div>
-        </div>
-      </div>
-
-      {/* Dispatched and Resolved Secondary Metrics (Fulfills test assertions) */}
+      {/* Dispatched and Resolved Secondary Metrics */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-[#DFE6EF] p-3.5 flex items-center justify-between shadow-sm">
+        <div className="bg-white rounded-xl border border-[#DCE2EE] p-4 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Dispatched</span>
-            <span className="text-xs text-amber-600 font-medium">Units en route or on-scene</span>
+            <span className="text-xs font-semibold text-[#46526B] uppercase tracking-wider block">Dispatched</span>
+            <span className="text-xs text-[#8F530B] font-medium">Units en route or on-scene</span>
           </div>
-          <span className="text-2xl font-black text-amber-600 font-mono">
+          <span className="text-2xl font-semibold text-[#8F530B] font-mono tabular-nums">
             {isLoading && !stats ? "—" : stats?.dispatched ?? 0}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#DFE6EF] p-3.5 flex items-center justify-between shadow-sm">
+        <div className="bg-white rounded-xl border border-[#DCE2EE] p-4 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Resolved</span>
-            <span className="text-xs text-emerald-600 font-medium">Successfully stabilized</span>
+            <span className="text-xs font-semibold text-[#46526B] uppercase tracking-wider block">Resolved</span>
+            <span className="text-xs text-[#11643D] font-medium">Successfully stabilized</span>
           </div>
-          <span className="text-2xl font-black text-emerald-600 font-mono">
+          <span className="text-2xl font-semibold text-[#11643D] font-mono tabular-nums">
             {isLoading && !stats ? "—" : stats?.resolved ?? 0}
           </span>
         </div>
       </div>
 
-      {/* Middle Section: Live Incident Map + AI Recommendations (Screen 3) */}
+      {/* Middle Section: Live Incident Map + AI Recommendations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Live Incident Map (Screen 3) */}
-        <div id="live-map" className="lg:col-span-7 bg-white rounded-2xl border border-[#DFE6EF] p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div id="live-map" className="lg:col-span-7 bg-white rounded-2xl border border-[#DCE2EE] p-5 md:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h3 className="text-lg font-bold text-[#172B45]">Live Incident Map</h3>
-                <p className="text-xs text-slate-400">
-                  {stats?.active ?? 24} active incidents · {resourceSummary?.total_assigned ?? 12} response units deployed
+                <h3 className="text-lg font-semibold text-[#0F1A33]">Live Incident Map</h3>
+                <p className="text-xs text-[#46526B] tabular-nums">
+                  {stats?.active ?? 0} active incidents · {resourceSummary?.total_assigned ?? 0} response units deployed
                 </p>
               </div>
-              <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-semibold text-[#33405C] bg-[#F1F4FA] border border-[#DCE2EE] px-2.5 py-1 rounded-lg">
                 All areas ▾
               </span>
             </div>
 
-            {/* Real Interactive Leaflet Incident Map */}
             <LiveIncidentMap
               incidents={mapIncidents.length > 0 ? mapIncidents : pendingIncidents}
               selectedIncidentId={selectedMapIncidentId}
@@ -258,26 +224,25 @@ export function AuthorityDashboard() {
               onToggleExpand={() => setIsMapExpanded((prev) => !prev)}
             />
 
-            {/* Map Status Chips */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-[#E6EAF3]">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold text-[#B42318] bg-[#FDF2F2] px-2 py-0.5 rounded-full border border-[#F5C2C0]">
                   • Critical
                 </span>
-                <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                <span className="text-[11px] font-semibold text-[#9A3412] bg-[#FFF4ED] px-2 py-0.5 rounded-full border border-[#F6CFB8]">
                   • High
                 </span>
-                <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                <span className="text-[11px] font-semibold text-[#1E2F8F] bg-[#EDF2FD] px-2 py-0.5 rounded-full border border-[#BDD0F6]">
                   • Active
                 </span>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                <span className="text-[11px] font-semibold text-[#11643D] bg-[#EEF9F3] px-2 py-0.5 rounded-full border border-[#A7DFC5]">
                   • Resolved
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMapExpanded((prev) => !prev)}
-                className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer bg-transparent border-0 p-0"
+                className="text-xs font-semibold text-[#2F49D1] hover:text-[#1E2F8F] cursor-pointer bg-transparent border-0 p-0"
               >
                 {isMapExpanded ? "Standard view ↙" : "Open full map ↗"}
               </button>
@@ -285,26 +250,25 @@ export function AuthorityDashboard() {
           </div>
         </div>
 
-        {/* Right: AI Recommendations (Screen 3) */}
-        <div id="ai-recommendations" className="lg:col-span-5 bg-white rounded-2xl border border-[#DFE6EF] p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div id="ai-recommendations" className="lg:col-span-5 bg-white rounded-2xl border border-[#DCE2EE] p-5 md:p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2 font-bold text-lg text-[#172B45]">
-                <SparklesIcon size={20} className="text-blue-600" />
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2 font-semibold text-lg text-[#0F1A33]">
+                <SparklesIcon size={20} className="text-[#2F49D1]" />
                 <span>AI Recommendations</span>
               </div>
-              <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-[#8F530B] bg-[#FFF8EB] border border-[#F1D4A5] px-2.5 py-0.5 rounded-full tabular-nums">
                 • {pendingIncidents.length} Pending
               </span>
             </div>
 
             {actionError && (
-              <div className="mb-3 p-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between">
-                <span>⚠️ {actionError}</span>
+              <div className="mb-3 p-2.5 text-xs text-[#B42318] bg-[#FDF2F2] border border-[#F5C2C0] rounded-lg flex items-center justify-between">
+                <span>{actionError}</span>
                 <button
                   type="button"
                   onClick={() => setActionError("")}
-                  className="text-red-500 font-bold ml-2 cursor-pointer bg-transparent border-0"
+                  className="text-[#B42318] font-bold ml-2 cursor-pointer bg-transparent border-0"
                 >
                   ✕
                 </button>
@@ -312,10 +276,9 @@ export function AuthorityDashboard() {
             )}
 
             {pendingIncidents.length === 0 ? (
-              <div className="py-7 px-4 text-center flex flex-col items-center justify-center gap-1.5 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
-                <span className="text-xl">✅</span>
-                <div className="text-xs font-bold text-[#172B45]">No pending AI recommendations</div>
-                <p className="text-[11px] text-slate-500 max-w-xs m-0">
+              <div className="py-7 px-4 text-center flex flex-col items-center justify-center gap-1.5 bg-[#F6F8FC] rounded-xl border border-dashed border-[#DCE2EE]">
+                <div className="text-xs font-semibold text-[#0F1A33]">No pending AI recommendations</div>
+                <p className="text-[11px] text-[#46526B] max-w-xs m-0">
                   All reported emergencies have been triaged or dispatched. New incoming plans will appear here automatically.
                 </p>
               </div>
@@ -350,22 +313,22 @@ export function AuthorityDashboard() {
                   return (
                     <div
                       key={incident.id}
-                      className="p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/40 space-y-2 transition-colors"
+                      className="p-3.5 rounded-xl border border-[#DCE2EE] hover:border-[#A9B7D6] bg-[#F6F8FC] space-y-2 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-bold text-sm text-[#172B45] truncate">
+                          <span className="font-semibold text-sm text-[#0F1A33] truncate">
                             {hazardTitle}
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                          <span className="font-mono text-[11px] font-semibold text-[#1E2F8F] bg-[#EDF2FD] border border-[#BDD0F6] px-1.5 py-0.5 rounded">
                             {incident.code}
                           </span>
                         </div>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${priorityClasses}`}>
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${priorityClasses}`}>
                           • {priority}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed m-0">
+                      <p className="text-xs text-[#46526B] line-clamp-2 leading-relaxed m-0">
                         {recommendationSummary}
                       </p>
                       <div className="flex items-center gap-2 pt-1">
@@ -373,7 +336,7 @@ export function AuthorityDashboard() {
                           type="button"
                           onClick={() => void handleApprove(incident)}
                           disabled={isApproving || !hasActiveRecommendation}
-                          className="text-xs font-semibold px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
+                          className="text-xs font-semibold px-3 py-1.5 bg-[#0F1A33] text-white rounded-lg hover:bg-[#1E2F8F] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                           title={
                             !hasActiveRecommendation
                               ? "Review incident to compute recommendation before approving"
@@ -385,14 +348,14 @@ export function AuthorityDashboard() {
                         {inRouter ? (
                           <Link
                             to={`/authority/incidents?incident=${encodeURIComponent(incident.code)}`}
-                            className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
+                            className="text-xs font-semibold px-3 py-1.5 bg-white border border-[#DCE2EE] text-[#0F1A33] rounded-lg hover:bg-[#F6F8FC] transition-colors"
                           >
                             Review Incident
                           </Link>
                         ) : (
                           <a
                             href={`/authority/incidents?incident=${encodeURIComponent(incident.code)}`}
-                            className="text-xs font-semibold px-3 py-1 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
+                            className="text-xs font-semibold px-3 py-1.5 bg-white border border-[#DCE2EE] text-[#0F1A33] rounded-lg hover:bg-[#F6F8FC] transition-colors"
                           >
                             Review Incident
                           </a>
@@ -407,27 +370,25 @@ export function AuthorityDashboard() {
         </div>
       </div>
 
-      {/* Response Fleet Availability & Demand (Screen 3 & Test Assertions) */}
+      {/* Response Fleet Availability & Demand */}
       {resourceSummary && (
-        <div className="bg-white rounded-2xl border border-[#DFE6EF] p-5 md:p-6 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl border border-[#DCE2EE] p-5 md:p-6 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h3 className="text-lg font-bold text-[#172B45]">
+              <h3 className="text-lg font-semibold text-[#0F1A33]">
                 Response Fleet Availability & Demand
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#46526B] mt-0.5">
                 Required units calculated from active incidents pending authority dispatch.
               </p>
             </div>
             {hasShortages && (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold rounded-lg">
-                <span>⚠️</span>
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-[#FFF8EB] border border-[#F1D4A5] text-[#8F530B] text-xs font-semibold rounded-lg">
                 <span>Resource Shortage Detected</span>
               </div>
             )}
           </div>
 
-          {/* 4 Cards with Progress Bars matching Screen 3 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {resourceSummary.types.map((item) => {
               const needed = item.needed ?? 0;
@@ -438,35 +399,34 @@ export function AuthorityDashboard() {
               return (
                 <div
                   key={item.type}
-                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
+                  className="p-4 rounded-xl border border-[#DCE2EE] bg-[#F6F8FC] space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#172B45]">{label}</span>
+                    <span className="text-xs font-semibold text-[#0F1A33]">{label}</span>
                     {isShortage ? (
-                      <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-semibold text-[#B42318] bg-[#FDF2F2] border border-[#F5C2C0] px-2 py-0.5 rounded-full tabular-nums">
                         Shortage (-{needed - item.available})
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-semibold text-[#11643D] bg-[#EEF9F3] border border-[#A7DFC5] px-2 py-0.5 rounded-full">
                         Adequate
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-black text-[#172B45] font-mono">{item.available}</span>
-                    <span className="text-xs text-slate-400">/ {item.total} available</span>
+                    <span className="text-2xl font-semibold text-[#0F1A33] font-mono tabular-nums">{item.available}</span>
+                    <span className="text-xs text-[#46526B] tabular-nums">/ {item.total} available</span>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                  <div className="w-full bg-[#E6EAF3] rounded-full h-1.5 overflow-hidden">
                     <div
-                      className={`h-1.5 rounded-full transition-all ${isShortage ? "bg-amber-500" : "bg-blue-600"}`}
+                      className={`h-1.5 rounded-full ${isShortage ? "bg-[#B42318]" : "bg-[#2F49D1]"}`}
                       style={{ width: `${Math.min(pct, 100)}%` }}
                     />
                   </div>
 
-                  <div className="text-[11px] text-slate-400 flex justify-between">
+                  <div className="text-[11px] text-[#46526B] flex justify-between tabular-nums">
                     <span>{item.assigned} assigned</span>
                     <span>{needed} needed</span>
                   </div>
@@ -475,9 +435,8 @@ export function AuthorityDashboard() {
             })}
           </div>
 
-          {/* Live status banner at bottom */}
-          <div className="pt-2 flex items-center gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <div className="pt-2 flex items-center gap-2 text-xs text-[#46526B] bg-[#F6F8FC] p-3 rounded-xl border border-[#DCE2EE]">
+            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
             <span>Live updates enabled - Incident, resource and hospital changes appear automatically.</span>
           </div>
         </div>

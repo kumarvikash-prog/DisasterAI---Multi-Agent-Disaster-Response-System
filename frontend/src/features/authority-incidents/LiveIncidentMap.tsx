@@ -287,12 +287,12 @@ export function LiveIncidentMap({
           html: `<div class="relative w-8 h-8 flex items-center justify-center cursor-pointer group">
             ${
               isCritical && isPending
-                ? `<span class="absolute inset-0 rounded-full animate-ping opacity-60" style="background-color: ${color}"></span>`
+                ? `<span class="absolute inset-0 rounded-full border border-[#B42318]/45 bg-[#B42318]/15"></span>`
                 : ""
             }
             ${
               isSelected
-                ? `<span class="absolute -inset-1 rounded-full border-2 border-blue-600 animate-pulse"></span>`
+                ? `<span class="absolute -inset-1 rounded-full border-2 border-[#2F49D1]"></span>`
                 : ""
             }
             <div class="w-6 h-6 rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-[10px] text-white font-mono transition-transform group-hover:scale-110" style="background-color: ${color}">
@@ -348,51 +348,47 @@ export function LiveIncidentMap({
   ]);
 
   return (
-    <div className={`relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 ${className}`}>
-      {/* Real interactive Leaflet Map viewport */}
+    <div className={`relative rounded-xl overflow-hidden border border-[#DCE2EE] bg-[#F6F8FC] ${className}`}>
       <div ref={containerRef} className="w-full h-full min-h-[260px] z-0" />
 
-      {/* Tile loading fallback notice */}
       {tileError && (
-        <div className="absolute top-3 left-3 z-[1000] bg-red-600/90 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-md backdrop-blur">
+        <div className="absolute top-3 left-3 z-[1000] bg-[#B42318] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-md">
           Map tiles unavailable. Please check your connection.
         </div>
       )}
 
-      {/* Floating Layer Controls (Top Right) */}
-      <div className="absolute top-2.5 right-2.5 z-[1000] bg-white/90 backdrop-blur border border-slate-200 rounded-lg p-1.5 shadow-sm text-xs flex flex-col gap-1 text-slate-700">
-        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-slate-100 rounded">
+      <div className="absolute top-2.5 right-2.5 z-[1000] bg-white/95 backdrop-blur border border-[#DCE2EE] rounded-lg p-1.5 shadow-sm text-xs flex flex-col gap-1 text-[#425270]">
+        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-[#EAF0FA] rounded">
           <input
             type="checkbox"
             checked={showIncidents}
             onChange={(e) => setShowIncidents(e.target.checked)}
-            className="accent-blue-600 rounded"
+            className="accent-[#2F49D1] rounded"
           />
           <span className="font-medium text-[11px]">Incidents ({incidents.length})</span>
         </label>
-        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-slate-100 rounded">
+        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-[#EAF0FA] rounded">
           <input
             type="checkbox"
             checked={showUnits}
             onChange={(e) => setShowUnits(e.target.checked)}
-            className="accent-blue-600 rounded"
+            className="accent-[#2F49D1] rounded"
           />
           <span className="font-medium text-[11px]">Units ({units.length})</span>
         </label>
-        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-slate-100 rounded">
+        <label className="flex items-center gap-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-[#EAF0FA] rounded">
           <input
             type="checkbox"
             checked={showHospitals}
             onChange={(e) => setShowHospitals(e.target.checked)}
-            className="accent-blue-600 rounded"
+            className="accent-[#2F49D1] rounded"
           />
           <span className="font-medium text-[11px]">Hospitals ({hospitals.length})</span>
         </label>
       </div>
 
-      {/* Bottom overlay: Straight-line connection indicator & Expand button */}
       <div className="absolute bottom-2.5 left-2.5 right-2.5 z-[1000] flex items-center justify-between pointer-events-none">
-        <span className="bg-white/90 backdrop-blur border border-slate-200 text-slate-600 text-[10px] font-medium px-2 py-0.5 rounded-md shadow-xs pointer-events-auto">
+        <span className="bg-white/95 backdrop-blur border border-[#DCE2EE] text-[#425270] text-[10px] font-medium px-2 py-0.5 rounded-md shadow-xs pointer-events-auto">
           Straight-line estimates · Not road routes
         </span>
 
@@ -400,7 +396,7 @@ export function LiveIncidentMap({
           <button
             type="button"
             onClick={onToggleExpand}
-            className="bg-white/95 hover:bg-white text-blue-600 hover:text-blue-700 font-semibold text-xs border border-slate-200 px-2.5 py-1 rounded-md shadow-xs transition-colors pointer-events-auto cursor-pointer"
+            className="bg-white/95 hover:bg-white text-[#2F49D1] hover:text-[#1E2F8F] font-semibold text-xs border border-[#DCE2EE] px-2.5 py-1 rounded-md shadow-xs transition-colors pointer-events-auto cursor-pointer"
           >
             {isExpanded ? "Collapse map ↙" : "Expand map ↗"}
           </button>

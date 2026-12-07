@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AuditTimelineList } from "../../../shared/components/AuditTimelineList";
 import type { LogEntry } from "../engine/reducer";
 
 export function Timeline({ log }: { log: LogEntry[] }) {
@@ -37,34 +38,13 @@ export function Timeline({ log }: { log: LogEntry[] }) {
         padding: 24,
       }}
     >
-      <h2 style={{ margin: "0 0 12px", fontSize: 20 }}>Timeline for this incident</h2>
-      <ol
-        key={log.length}
-        className={logClass}
-        aria-live="polite"
-        style={{ listStyle: "none", margin: 0, padding: 0 }}
-      >
-        {entries.map((entry, idx) => (
-          <li
-            key={`${entry.time}-${idx}`}
-            className="demo-log-item"
-            style={{
-              display: "flex",
-              gap: 12,
-              padding: "10px 6px",
-              borderTop: "1px solid #E6EAF3",
-              fontSize: 13,
-              lineHeight: 1.5,
-            }}
-          >
-            <span className="landing-mono" style={{ color: "#46526B" }}>
-              {entry.time}
-            </span>
-            <span style={{ flex: "0 0 74px", fontWeight: 600 }}>{entry.actor}</span>
-            <span style={{ flex: 1, minWidth: 0 }}>{entry.text}</span>
-          </li>
-        ))}
-      </ol>
+      <AuditTimelineList
+        title="Timeline for this incident"
+        entries={entries}
+        logKey={log.length}
+        logClass={logClass}
+        itemClassName="demo-log-item"
+      />
     </section>
   );
 }

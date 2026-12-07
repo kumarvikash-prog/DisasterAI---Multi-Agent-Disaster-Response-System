@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { CitizenStatusBanner } from "../../../shared/components/CitizenStatusBanner";
 import { RESOURCE_ORDER, type Plan, type ResourceKey } from "../../../shared/domain/allocation";
 import { mapCitizenView } from "../content";
 import { DEMO_BUSY_UNIT_IDS, DEMO_HOSPITALS, DEMO_UNITS } from "../engine/scenario";
@@ -203,19 +204,12 @@ export function SideBoard({ state, plan }: { state: DemoState; plan: Plan }) {
         }}
       >
         <h3 style={{ margin: 0, fontSize: 14 }}>What the citizen sees right now</h3>
-        <div
-          className={`cz-${state.status}`}
-          aria-live="polite"
-          style={{ background: "#FFFFFF", borderRadius: 14, padding: "16px 18px" }}
-        >
-          <div style={{ fontSize: 20, fontWeight: 600 }}>{citizen.title}</div>
-          <div style={{ fontSize: 13, color: "#46526B", marginTop: 4, lineHeight: 1.5 }}>
-            {citizen.note}
-          </div>
-        </div>
-        <div style={{ fontSize: 12, color: "#33405C" }}>
-          Never shown to citizens: score, AI analysis, units or hospital.
-        </div>
+        <CitizenStatusBanner
+          title={citizen.title}
+          note={citizen.note}
+          statusKey={state.status}
+          footnote="Never shown to citizens: score, AI analysis, units or hospital."
+        />
       </section>
 
       <section

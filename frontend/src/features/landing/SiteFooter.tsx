@@ -89,6 +89,9 @@ export function SiteFooter({
 
         <nav aria-label="Try it" style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 15, fontWeight: 600, paddingBottom: 8 }}>Try it</div>
+          <Link className="fl" to="/login">
+            Sign in
+          </Link>
           {demoEnabled && (
             <Link className="fl" to={FOOTER_LINKS.tryIt.demo.to}>
               {FOOTER_LINKS.tryIt.demo.label}

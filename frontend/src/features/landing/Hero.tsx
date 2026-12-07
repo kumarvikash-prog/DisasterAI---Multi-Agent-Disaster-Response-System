@@ -4,31 +4,9 @@ import { DEMO_ENABLED } from "../../shared/config/features";
 import { HERO_COPY, HERO_RIDGE_OFFSETS, NAV_LINKS, RIDGE_PATH } from "./content";
 import { IncidentRun } from "./IncidentRun";
 
-export function BrandMark({ dark = false }: { dark?: boolean }) {
-  return (
-    <svg
-      width={dark ? 30 : 34}
-      height={dark ? 30 : 34}
-      viewBox="0 0 34 34"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="17" cy="17" r="4" fill={dark ? "#8C9BF5" : "#2F49D1"} />
-      <path
-        d="M17 8a9 9 0 1 1-9 9"
-        stroke={dark ? "#FFFFFF" : "#0F1A33"}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17 2a15 15 0 1 1-13 7.5"
-        stroke={dark ? "#FFFFFF" : "#0F1A33"}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+import { BrandMark } from "../../shared/components/BrandMark";
+
+export { BrandMark };
 
 export function TopNav() {
   return (
@@ -79,25 +57,45 @@ export function TopNav() {
           ))}
         </div>
 
-        {DEMO_ENABLED && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <Link
-            to="/demo/authority"
+            to="/login"
             style={{
               display: "inline-flex",
               alignItems: "center",
               minHeight: 44,
-              padding: "0 18px",
+              padding: "0 16px",
               borderRadius: 8,
-              background: "#0F1A33",
-              color: "#FFFFFF",
+              border: "1px solid #C9D1E2",
+              background: "#FFFFFF",
+              color: "#0F1A33",
               fontSize: 15,
               fontWeight: 500,
               textDecoration: "none",
             }}
           >
-            Authority demo
+            Sign in
           </Link>
-        )}
+          {DEMO_ENABLED && (
+            <Link
+              to="/demo/authority"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 44,
+                padding: "0 18px",
+                borderRadius: 8,
+                background: "#0F1A33",
+                color: "#FFFFFF",
+                fontSize: 15,
+                fontWeight: 500,
+                textDecoration: "none",
+              }}
+            >
+              Authority demo
+            </Link>
+          )}
+        </div>
       </nav>
     </header>
   );

@@ -21,6 +21,7 @@ import { PriorityStep } from "../features/demo/components/steps/PriorityStep";
 import { ReportStep } from "../features/demo/components/steps/ReportStep";
 import { ResolveStep } from "../features/demo/components/steps/ResolveStep";
 import { ResourcesStep } from "../features/demo/components/steps/ResourcesStep";
+import { BrandMark } from "../shared/components/BrandMark";
 import {
   demoReducer,
   initialDemoState,
@@ -443,7 +444,10 @@ export function DemoAuthorityPage() {
             lineHeight: 1.6,
           }}
         >
-          <span style={{ fontSize: 17, fontWeight: 600, color: "#FFFFFF" }}>DisasterAI</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <BrandMark dark />
+            <span style={{ fontSize: 17, fontWeight: 600, color: "#FFFFFF" }}>DisasterAI</span>
+          </span>
           <span>
             Public demo with synthetic incidents, units and hospitals. Not an emergency service. In
             India, call 112.

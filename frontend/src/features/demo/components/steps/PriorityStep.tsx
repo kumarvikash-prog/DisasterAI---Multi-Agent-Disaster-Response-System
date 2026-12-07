@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PriorityFactorBars } from "../../../../shared/components/PriorityFactorBars";
 import type { PriorityLevel } from "../../../../shared/domain/types";
 import {
   formatLabel,
@@ -44,58 +45,17 @@ export function PriorityStep({
 
   return (
     <div className="enter" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
-        <span
-          style={{
-            fontSize: 64,
-            lineHeight: 1,
-            fontWeight: 600,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {priority.score}
-        </span>
-        <span
-          style={{
-            fontSize: 18,
-            fontWeight: 600,
-            color: priority.effectiveLevel === "CRITICAL" ? "#B42318" : "#1E2F8F",
-          }}
-        >
-          {priority.effectiveLevel}
-        </span>
-        <span style={{ fontSize: 13, color: "#46526B" }}>
-          {state.triage.override
+      <PriorityFactorBars
+        score={priority.score}
+        level={priority.effectiveLevel}
+        note={
+          state.triage.override
             ? `Overridden by authority (computed ${priority.level}): ${state.triage.override.reason}`
-            : "out of 100, computed"}
-        </span>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {factors.map((f) => (
-          <div key={f.label} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14 }}>
-              <span>{f.label}</span>
-              <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
-                {f.points.toFixed(1)} of {f.max}
-              </span>
-            </div>
-            <div
-              aria-hidden="true"
-              style={{ height: 10, borderRadius: 6, background: "#E6EAF3", overflow: "hidden" }}
-            >
-              <div
-                className="bar"
-                style={{
-                  height: "100%",
-                  width: `${Math.round((f.points / f.max) * 100)}%`,
-                  background: f.color,
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+            : "out of 100, computed"
+        }
+        factors={factors}
+        animateBars
+      />
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, fontSize: 15, flex: "1 1 140px" }}>People affected</h3>

@@ -89,6 +89,24 @@ export function DemoHeader({ onReset }: { onReset: () => void }) {
               Reset demo
             </button>
             <Link
+              to="/login"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 44,
+                padding: "0 16px",
+                borderRadius: 8,
+                border: "1.5px solid #2F49D1",
+                background: "#FFFFFF",
+                color: "#1E2F8F",
+                fontSize: 14,
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Sign in
+            </Link>
+            <Link
               to="/"
               style={{
                 display: "inline-flex",

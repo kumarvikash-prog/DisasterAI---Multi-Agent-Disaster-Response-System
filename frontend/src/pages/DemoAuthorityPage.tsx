@@ -1,10 +1,9 @@
-import { useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ConfirmDialog,
   type DialogRequest,
 } from "../features/demo/components/ConfirmDialog";
-import { Counters } from "../features/demo/components/Counters";
 import { DemoHeader } from "../features/demo/components/DemoHeader";
 import { Faq } from "../features/demo/components/Faq";
 import { FeatureGuide } from "../features/demo/components/FeatureGuide";
@@ -40,9 +39,73 @@ const NEXT_LABELS = [
   "",
 ] as const;
 
+function getAutoStepConfig(
+  step: number,
+  status: string,
+  resolutionNote: string,
+): { delayMs: number; action: Parameters<ReturnType<typeof useReducer>[1]>[0] } | null {
+  switch (step) {
+    case 0:
+      if (status === "SUBMITTED") {
+        return { delayMs: 1800, action: { type: "START_ANALYSIS" } };
+      }
+      return { delayMs: 1800, action: { type: "GO_TO", step: 1 } };
+    case 1:
+      if (status === "PENDING_REVIEW") {
+        return { delayMs: 2800, action: { type: "GO_TO", step: 2 } };
+      }
+      return null;
+    case 2:
+      return { delayMs: 2400, action: { type: "GO_TO", step: 3 } };
+    case 3:
+      return { delayMs: 2400, action: { type: "GO_TO", step: 4 } };
+    case 4:
+      return { delayMs: 2200, action: { type: "GO_TO", step: 5 } };
+    case 5:
+      if (status === "PENDING_REVIEW") {
+        return { delayMs: 2000, action: { type: "APPROVE" } };
+      }
+      if (status === "DISPATCHED") {
+        return { delayMs: 2400, action: { type: "GO_TO", step: 6 } };
+      }
+      if (status === "RESOLVED") {
+        return { delayMs: 2000, action: { type: "GO_TO", step: 6 } };
+      }
+      return null;
+    case 6:
+      return { delayMs: 2200, action: { type: "GO_TO", step: 7 } };
+    case 7:
+      if (status === "DISPATCHED") {
+        return { delayMs: 2000, action: { type: "RESOLVE", note: resolutionNote } };
+      }
+      if (status === "RESOLVED") {
+        return { delayMs: 3600, action: { type: "RESET" } };
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
 export function DemoAuthorityPage() {
+  const [prefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
   const [state, dispatch] = useReducer(demoReducer, undefined, initialDemoState);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const [autoPlay, setAutoPlay] = useState(() => !prefersReducedMotion);
+
+  const manualDispatch = useCallback((action: Parameters<typeof dispatch>[0]) => {
+    setAutoPlay(false);
+    dispatch(action);
+  }, []);
+
+  const manualAskDialog = useCallback((req: DialogRequest | null) => {
+    setAutoPlay(false);
+    setDialog(req);
+  }, []);
 
   useEffect(() => {
     if (state.status !== "ANALYZING") {
@@ -53,6 +116,25 @@ export function DemoAuthorityPage() {
     }, 1100);
     return () => window.clearTimeout(timer);
   }, [state.status]);
+
+  const autoConfig =
+    autoPlay && !prefersReducedMotion && dialog === null
+      ? getAutoStepConfig(state.step, state.status, state.resolutionNote)
+      : null;
+
+  useEffect(() => {
+    if (!autoPlay || prefersReducedMotion || dialog !== null) {
+      return;
+    }
+    const cfg = getAutoStepConfig(state.step, state.status, state.resolutionNote);
+    if (!cfg) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dispatch(cfg.action);
+    }, cfg.delayMs);
+    return () => window.clearTimeout(timer);
+  }, [autoPlay, prefersReducedMotion, dialog, state.step, state.status, state.resolutionNote]);
 
   const plan = selectDemoPlan(state);
   const incidents = selectDemoIncidents(state);
@@ -72,6 +154,7 @@ export function DemoAuthorityPage() {
 
   const handleReset = () => {
     setDialog(null);
+    setAutoPlay(!prefersReducedMotion);
     dispatch({ type: "RESET" });
   };
 
@@ -125,8 +208,6 @@ export function DemoAuthorityPage() {
             gap: 24,
           }}
         >
-          <Counters incidents={incidents} />
-
           <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
             <StepRail
               step={state.step}
@@ -134,7 +215,7 @@ export function DemoAuthorityPage() {
               status={state.status}
               onSelect={(index) => {
                 setDialog(null);
-                dispatch({ type: "GO_TO", step: index });
+                manualDispatch({ type: "GO_TO", step: index });
               }}
             />
 
@@ -147,11 +228,29 @@ export function DemoAuthorityPage() {
                 gap: 20,
               }}
             >
-              <GuideCard step={state.step} reached={state.reached} status={state.status} />
+              <GuideCard
+                step={state.step}
+                reached={state.reached}
+                status={state.status}
+                autoPlaying={autoPlay}
+                autoDurationMs={autoConfig?.delayMs ?? (state.status === "ANALYZING" && autoPlay ? 1100 : 0)}
+                reducedMotion={prefersReducedMotion}
+                onToggleAutoPlay={() => setAutoPlay((prev) => !prev)}
+              />
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
                 <section
                   aria-label="Working panel"
+                  onPointerDownCapture={() => {
+                    if (autoPlay) {
+                      setAutoPlay(false);
+                    }
+                  }}
+                  onClickCapture={() => {
+                    if (autoPlay) {
+                      setAutoPlay(false);
+                    }
+                  }}
                   style={{
                     flex: "999 1 440px",
                     minWidth: 0,
@@ -179,30 +278,30 @@ export function DemoAuthorityPage() {
                   )}
 
                   {state.step === 0 && <ReportStep animate={state.reached > 0} />}
-                  {state.step === 1 && <AnalysisStep state={state} dispatch={dispatch} />}
-                  {state.step === 2 && <PriorityStep state={state} dispatch={dispatch} />}
+                  {state.step === 1 && <AnalysisStep state={state} dispatch={manualDispatch} />}
+                  {state.step === 2 && <PriorityStep state={state} dispatch={manualDispatch} />}
                   {state.step === 3 && (
-                    <ResourcesStep state={state} plan={plan} dispatch={dispatch} />
+                    <ResourcesStep state={state} plan={plan} dispatch={manualDispatch} />
                   )}
                   {state.step === 4 && (
-                    <HospitalStep state={state} plan={plan} dispatch={dispatch} />
+                    <HospitalStep state={state} plan={plan} dispatch={manualDispatch} />
                   )}
                   {state.step === 5 && (
                     <ApprovalStep
                       state={state}
                       plan={plan}
-                      dispatch={dispatch}
-                      onAskDialog={setDialog}
+                      dispatch={manualDispatch}
+                      onAskDialog={manualAskDialog}
                       onReset={handleReset}
                     />
                   )}
                   {state.step === 6 && (
-                    <ManageUnitsStep state={state} onAskDialog={setDialog} />
+                    <ManageUnitsStep state={state} onAskDialog={manualAskDialog} />
                   )}
                   {state.step === 7 && (
                     <ResolveStep
                       state={state}
-                      onAskDialog={setDialog}
+                      onAskDialog={manualAskDialog}
                       onReset={handleReset}
                     />
                   )}
@@ -229,7 +328,7 @@ export function DemoAuthorityPage() {
                       type="button"
                       onClick={() => {
                         setDialog(null);
-                        dispatch({ type: "GO_TO", step: Math.max(0, state.step - 1) });
+                        manualDispatch({ type: "GO_TO", step: Math.max(0, state.step - 1) });
                       }}
                       disabled={atStart}
                       style={{
@@ -250,9 +349,9 @@ export function DemoAuthorityPage() {
                         onClick={() => {
                           setDialog(null);
                           if (state.step === 0 && state.status === "SUBMITTED") {
-                            dispatch({ type: "START_ANALYSIS" });
+                            manualDispatch({ type: "START_ANALYSIS" });
                           } else {
-                            dispatch({ type: "GO_TO", step: Math.min(7, state.step + 1) });
+                            manualDispatch({ type: "GO_TO", step: Math.min(7, state.step + 1) });
                           }
                         }}
                         disabled={state.status === "ANALYZING"}
@@ -284,12 +383,26 @@ export function DemoAuthorityPage() {
           </div>
         </div>
 
-        <div aria-hidden="true" style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <div
+          aria-hidden="true"
+          className="pipe-in"
+          style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}
+        >
           <svg viewBox="0 0 1000 120" width="100%" height="120" preserveAspectRatio="none" fill="none">
             <path
+              className="pipe-draw"
+              pathLength={1}
               d="M760 0V30Q760 60 730 60H270Q240 60 240 90V120"
               stroke="#46526B"
               strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              className="pipe-flow"
+              d="M760 0V30Q760 60 730 60H270Q240 60 240 90V120"
+              stroke="#2F49D1"
+              strokeWidth="2.5"
+              strokeDasharray="8 16"
               vectorEffect="non-scaling-stroke"
             />
           </svg>
@@ -297,12 +410,26 @@ export function DemoAuthorityPage() {
 
         <SystemTree step={state.step} aiFailed={state.aiOutcome === "failed"} rejected={rejected} />
 
-        <div aria-hidden="true" style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <div
+          aria-hidden="true"
+          className="pipe-in"
+          style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}
+        >
           <svg viewBox="0 0 1000 120" width="100%" height="120" preserveAspectRatio="none" fill="none">
             <path
+              className="pipe-draw"
+              pathLength={1}
               d="M240 0V30Q240 60 270 60H610Q640 60 640 90V120"
               stroke="#46526B"
               strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              className="pipe-flow"
+              d="M240 0V30Q240 60 270 60H610Q640 60 640 90V120"
+              stroke="#2F49D1"
+              strokeWidth="2.5"
+              strokeDasharray="8 16"
               vectorEffect="non-scaling-stroke"
             />
           </svg>

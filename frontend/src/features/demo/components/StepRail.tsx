@@ -60,7 +60,7 @@ export function StepRail({
                 }}
               >
                 <span
-                  className="disc"
+                  className={isCurrent ? "disc demo-step-current" : "disc"}
                   style={{
                     flex: "0 0 58px",
                     height: 58,

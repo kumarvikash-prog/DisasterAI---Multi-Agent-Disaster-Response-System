@@ -1,4 +1,16 @@
+import { useEffect, useRef, useState } from "react";
 import { activeSystemNodes, SYSTEM_NODES } from "../content";
+
+function activeSpineEndY(activeSet: Set<string>): number {
+  if (activeSet.has("resolve")) return 748;
+  if (activeSet.has("dispatch")) return 670;
+  if (activeSet.has("approval")) return 582;
+  if (activeSet.has("alloc")) return 406;
+  if (activeSet.has("priority")) return 318;
+  if (activeSet.has("ai")) return 230;
+  if (activeSet.has("record")) return 140;
+  return 56;
+}
 
 export function SystemTree({
   step,
@@ -9,10 +21,47 @@ export function SystemTree({
   aiFailed: boolean;
   rejected: boolean;
 }) {
+  const [entered, setEntered] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [isHidden, setIsHidden] = useState(
+    typeof document !== "undefined" ? document.visibilityState === "hidden" : false,
+  );
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onVisibility = () => setIsHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setInView(entry.isIntersecting);
+        if (entry.isIntersecting) {
+          setEntered(true);
+        }
+      },
+      { threshold: 0.12 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const activeSet = new Set(activeSystemNodes(step, aiFailed, rejected));
+  const spineEndY = activeSpineEndY(activeSet);
+  const isLive = inView && !isHidden;
 
   return (
     <section
+      ref={sectionRef}
+      className={`${entered ? "tree-entered" : ""}${isLive ? " tree-live" : ""}`.trim() || undefined}
       style={{
         maxWidth: 1100,
         margin: "0 auto",
@@ -77,22 +126,42 @@ export function SystemTree({
             height="830"
             viewBox="0 0 960 830"
             fill="none"
-            stroke="#98A4EE"
-            strokeWidth="7"
             strokeLinecap="round"
             aria-hidden="true"
             style={{ position: "absolute", inset: 0 }}
           >
-            <path d="M480 56V748" />
-            <path d="M580 230H680" />
-            <path d="M380 406H220Q180 406 180 446V474" />
-            <path d="M580 406H740Q780 406 780 446V474" />
-            <path d="M580 582H680" />
-            <path d="M380 670H280" />
-            <path d="M580 758H680" />
+            <g stroke="#98A4EE" strokeWidth="7">
+              <path d="M480 56V748" />
+              <path d="M580 230H680" />
+              <path d="M380 406H220Q180 406 180 446V474" />
+              <path d="M580 406H740Q780 406 780 446V474" />
+              <path d="M580 582H680" />
+              <path d="M380 670H280" />
+              <path d="M580 758H680" />
+            </g>
+
+            {/* Active animated flow paths for the current step */}
+            <g
+              className="tree-flow-active"
+              stroke="#2F49D1"
+              strokeWidth="4"
+              strokeDasharray="10 14"
+            >
+              {spineEndY > 56 && <path d={`M480 56V${spineEndY}`} />}
+              {activeSet.has("manual") && <path d="M580 230H680" />}
+              {activeSet.has("units") && activeSet.has("alloc") && (
+                <path d="M380 406H220Q180 406 180 446V474" />
+              )}
+              {activeSet.has("hosp") && (
+                <path d="M580 406H740Q780 406 780 446V474" />
+              )}
+              {activeSet.has("reject") && <path d="M580 582H680" />}
+              {activeSet.has("audit") && <path d="M380 670H280" />}
+              {activeSet.has("citizen") && activeSet.has("resolve") && <path d="M580 758H680" />}
+            </g>
           </svg>
 
-          {SYSTEM_NODES.map((node) => {
+          {SYSTEM_NODES.map((node, idx) => {
             const active = activeSet.has(node.id);
             return (
               <div
@@ -116,6 +185,7 @@ export function SystemTree({
                   justifyContent: "center",
                   textAlign: "center",
                   boxShadow: "0 16px 24px -14px rgba(47,73,209,0.5)",
+                  animationDelay: `${Math.min(idx, 10) * 35}ms`,
                 }}
               >
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{node.label}</span>

@@ -1,9 +1,45 @@
+import { useEffect, useRef, useState } from "react";
 import { formatLabel, type DemoQueueIncident } from "../engine/reducer";
 
 export function IncidentQueue({ incidents }: { incidents: DemoQueueIncident[] }) {
+  const [entered, setEntered] = useState(false);
+  const [changedKey, setChangedKey] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const prevSignatureRef = useRef<string | null>(null);
+
+  const signature = incidents
+    .map((q) => `${q.code}:${q.status}:${q.scored ? q.score : "-"}:${q.level}`)
+    .join("|");
+
+  useEffect(() => {
+    if (prevSignatureRef.current !== null && prevSignatureRef.current !== signature) {
+      setChangedKey((prev) => prev + 1);
+    }
+    prevSignatureRef.current = signature;
+  }, [signature]);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setEntered(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section
-      className="queue"
+      ref={sectionRef}
+      className={`queue${entered ? " queue-entered" : ""}`}
       style={{
         flex: "1 1 560px",
         minWidth: 0,
@@ -43,7 +79,8 @@ export function IncidentQueue({ incidents }: { incidents: DemoQueueIncident[] })
           <tbody>
             {incidents.map((q, idx) => (
               <tr
-                key={q.code}
+                key={idx === 0 ? `${q.code}-${changedKey}` : q.code}
+                className={`demo-queue-row${idx === 0 && changedKey > 0 ? " demo-queue-changed" : ""}`}
                 style={{
                   borderTop: "1px solid #E6EAF3",
                   background: idx === 0 ? "#EEF1FF" : "#FFFFFF",

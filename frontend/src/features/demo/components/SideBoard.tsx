@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { RESOURCE_ORDER, type Plan, type ResourceKey } from "../../../shared/domain/allocation";
 import { mapCitizenView } from "../content";
 import { DEMO_BUSY_UNIT_IDS, DEMO_HOSPITALS, DEMO_UNITS } from "../engine/scenario";
@@ -19,6 +20,7 @@ function projectLat(lat: number): number {
 }
 
 export function SideBoard({ state, plan }: { state: DemoState; plan: Plan }) {
+  const maskId = useId();
   const pending = state.status === "PENDING_REVIEW";
   const dispatched = state.status === "DISPATCHED";
   const resolved = state.status === "RESOLVED";
@@ -79,6 +81,22 @@ export function SideBoard({ state, plan }: { state: DemoState; plan: Plan }) {
           role="img"
           aria-label={mapLabel}
         >
+          {routesPath && (
+            <defs>
+              <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="520" height="340">
+                <path
+                  key={`${state.step}-${liveIds.join("-")}`}
+                  className="side-route-draw"
+                  pathLength={1}
+                  strokeDasharray="1 1"
+                  d={routesPath}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="8"
+                />
+              </mask>
+            </defs>
+          )}
           <g fill="none" stroke="#C3D6EE" strokeWidth="1">
             <path d="M-10 50C70 20 130 80 210 56S350 0 430 36 500 70 540 60" />
             <path d="M-10 82C70 54 140 114 220 88S356 36 436 72 500 104 540 92" />
@@ -88,14 +106,16 @@ export function SideBoard({ state, plan }: { state: DemoState; plan: Plan }) {
             <path d="M-10 306C70 286 160 324 240 304S376 270 456 302 512 322 540 316" />
           </g>
           {routesPath && (
-            <path
-              d={routesPath}
-              fill="none"
-              stroke="#2F49D1"
-              strokeWidth="3"
-              strokeDasharray="7 6"
-              opacity={dispatched ? 0.2 : 1}
-            />
+            <g mask={dispatched ? undefined : `url(#${maskId})`}>
+              <path
+                d={routesPath}
+                fill="none"
+                stroke="#2F49D1"
+                strokeWidth="3"
+                strokeDasharray="7 6"
+                opacity={dispatched ? 0.22 : 1}
+              />
+            </g>
           )}
           {dispatched && routesPath && (
             <path
@@ -124,6 +144,18 @@ export function SideBoard({ state, plan }: { state: DemoState; plan: Plan }) {
             <rect x="196" y="181" width="18" height="18" rx="4" />
             <rect x="236" y="112" width="18" height="18" rx="4" />
           </g>
+          {!resolved && state.status !== "REJECTED" && (
+            <circle
+              className="demo-side-ripple"
+              cx="204"
+              cy="134"
+              r="14"
+              fill="none"
+              stroke="#B42318"
+              strokeWidth="1.5"
+              style={{ transformOrigin: "204px 134px" }}
+            />
+          )}
           <circle cx="204" cy="134" r="26" fill="#B42318" fillOpacity="0.14" />
           <circle cx="204" cy="134" r="8" fill="#B42318" stroke="#FFFFFF" strokeWidth="2.5" />
           <g

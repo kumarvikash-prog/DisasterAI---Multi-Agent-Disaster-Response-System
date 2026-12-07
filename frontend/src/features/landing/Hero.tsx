@@ -127,22 +127,22 @@ export function Hero() {
         <div
           style={{
             position: "relative",
-            maxWidth: 1200,
+            maxWidth: 1240,
             margin: "0 auto",
-            padding: "56px 24px 104px",
+            padding: "48px 24px 96px",
             display: "flex",
             flexWrap: "wrap",
-            gap: 56,
+            gap: 44,
             alignItems: "center",
           }}
         >
           <div
             style={{
-              flex: "1 1 440px",
+              flex: "1 1 390px",
               minWidth: 0,
               display: "flex",
               flexDirection: "column",
-              gap: 28,
+              gap: 26,
               alignItems: "flex-start",
             }}
           >

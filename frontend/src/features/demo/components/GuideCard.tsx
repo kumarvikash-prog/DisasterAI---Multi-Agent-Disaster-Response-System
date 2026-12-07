@@ -6,10 +6,18 @@ export function GuideCard({
   step,
   reached,
   status,
+  autoPlaying = false,
+  autoDurationMs = 0,
+  reducedMotion = false,
+  onToggleAutoPlay,
 }: {
   step: number;
   reached: number;
   status: DemoStatus;
+  autoPlaying?: boolean;
+  autoDurationMs?: number;
+  reducedMotion?: boolean;
+  onToggleAutoPlay?: () => void;
 }) {
   const guide = GUIDE_STEPS[step];
   const badge = STATUS_BADGE_COLORS[status];
@@ -19,8 +27,11 @@ export function GuideCard({
     <section
       aria-live="polite"
       style={{
-        background: "#0F1A33",
-        color: "#FFFFFF",
+        position: "relative",
+        overflow: "hidden",
+        background: "linear-gradient(160deg, #EDF3FE 0%, #E2ECFB 100%)",
+        border: "1px solid #CEDBF2",
+        color: "#0F1A33",
         borderRadius: 20,
         padding: 28,
         display: "flex",
@@ -38,24 +49,61 @@ export function GuideCard({
         }}
       >
         <div>
-          <div style={{ fontSize: 13, color: "#C5CDE3" }}>Step {step + 1} of 8</div>
+          <div style={{ fontSize: 13, color: "#46526B", fontWeight: 500 }}>
+            Step {step + 1} of 8
+          </div>
           <h2
             style={{
               margin: "4px 0 0",
               fontSize: 30,
               fontWeight: 600,
               letterSpacing: "-0.01em",
+              color: "#0F1A33",
             }}
           >
             {guide.title}
           </h2>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {!reducedMotion && onToggleAutoPlay && (
+            <button
+              type="button"
+              onClick={onToggleAutoPlay}
+              aria-pressed={autoPlaying}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                minHeight: 36,
+                padding: "0 12px",
+                borderRadius: 8,
+                border: `1px solid ${autoPlaying ? "#C9D1E2" : "#2F49D1"}`,
+                background: "#FFFFFF",
+                color: "#0F1A33",
+                fontSize: 13,
+                fontWeight: 500,
+              }}
+            >
+              <span
+                className={autoPlaying ? "tour-dot" : undefined}
+                aria-hidden="true"
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  background: autoPlaying ? "#16A34A" : "#B86E00",
+                }}
+              />
+              {autoPlaying ? "Auto tour · Pause" : "Resume auto tour"}
+            </button>
+          )}
           <span
             className="landing-mono"
             style={{
               fontSize: 13,
-              border: "1px solid #55628A",
+              background: "#FFFFFF",
+              border: "1px solid #C9D1E2",
+              color: "#0F1A33",
               borderRadius: 8,
               padding: "7px 12px",
             }}
@@ -86,25 +134,79 @@ export function GuideCard({
           gap: 12,
         }}
       >
-        <div style={{ background: "#1B2848", borderRadius: 14, padding: 18 }}>
-          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#AFC0FF" }}>
+        <div
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #DCE2EE",
+            borderRadius: 14,
+            padding: 18,
+          }}
+        >
+          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#1E2F8F" }}>
             What you see
           </h3>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>{guide.see}</p>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#33405C" }}>
+            {guide.see}
+          </p>
         </div>
-        <div style={{ background: "#1B2848", borderRadius: 14, padding: 18 }}>
-          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#AFC0FF" }}>
+        <div
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #DCE2EE",
+            borderRadius: 14,
+            padding: 18,
+          }}
+        >
+          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#1E2F8F" }}>
             What happens behind it
           </h3>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>{guide.system}</p>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#33405C" }}>
+            {guide.system}
+          </p>
         </div>
-        <div style={{ background: "#1B2848", borderRadius: 14, padding: 18 }}>
-          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#AFC0FF" }}>
+        <div
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #DCE2EE",
+            borderRadius: 14,
+            padding: 18,
+          }}
+        >
+          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#1E2F8F" }}>
             What you can do
           </h3>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>{guide.can}</p>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#33405C" }}>
+            {guide.can}
+          </p>
         </div>
       </div>
+
+      {!reducedMotion && autoDurationMs > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 3,
+            background: "#D6E0F5",
+          }}
+        >
+          <span
+            key={`${step}-${status}-${autoPlaying}`}
+            className={autoPlaying ? "tour-progress-bar" : undefined}
+            style={{
+              display: "block",
+              height: "100%",
+              background: "#2F49D1",
+              transformOrigin: "left center",
+              transform: autoPlaying ? undefined : "scaleX(0)",
+              animationDuration: autoPlaying ? `${autoDurationMs}ms` : undefined,
+            }}
+          />
+        </div>
+      )}
     </section>
   );
 }

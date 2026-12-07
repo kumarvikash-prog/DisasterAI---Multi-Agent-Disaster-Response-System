@@ -61,7 +61,7 @@ export function AnalysisStep({
       )}
 
       {analyzed && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div className="analysis-stagger" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {state.aiOutcome === "ok" ? (
             <div style={{ background: "#F6F8FC", borderRadius: 14, padding: 18 }}>
               <div style={{ fontSize: 12, color: "#46526B" }}>AI summary</div>

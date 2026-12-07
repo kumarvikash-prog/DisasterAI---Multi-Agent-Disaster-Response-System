@@ -8,15 +8,15 @@
 }
 
 .hero.approved .amb1 {
-  transform: translate(-66px, 16px);
+  transform: translate(-74px, 38px);
 }
 
 .hero.approved .amb2 {
-  transform: translate(-58px, 36px);
+  transform: translate(-64px, 58px);
 }
 
 .hero.approved .rt {
-  transform: translate(150px, -22px);
+  transform: translate(172px, -36px);
 }
 
 .hero.approved .routes {
@@ -75,6 +75,10 @@
 
 .safeguard-card:hover {
   box-shadow: 0 20px 38px -28px rgba(30, 47, 143, 0.35);
+}
+
+.pipe-flow {
+  opacity: 0;
 }
 
 .close-grid {
@@ -271,8 +275,30 @@
     animation: dai-ripple 1100ms var(--dai-ease-enter) 350ms 2;
   }
 
+  .hero.run .cordon-spin {
+    animation: dai-cordon-spin 26s linear infinite;
+  }
+
+  .hero.run .route-active {
+    stroke-dashoffset: 0;
+  }
+
+  .hero.approved .route-active {
+    animation: dai-route-flow 1.4s linear infinite;
+  }
+
   .hero.run .f1 {
-    animation: dai-rise 400ms var(--dai-ease-enter) 1100ms both;
+    animation:
+      dai-rise 400ms var(--dai-ease-enter) 1100ms both,
+      dai-float-slow 5.2s ease-in-out 1800ms infinite;
+  }
+
+  .hero.run .prio-arc {
+    animation: dai-prio-arc 850ms var(--dai-ease-move) 1200ms both;
+  }
+
+  .hero.run .prio-dot {
+    animation: dai-dot-ping-crit 1.8s ease-out 1300ms infinite;
   }
 
   .hero.run .draw {
@@ -291,8 +317,16 @@
     animation: dai-rise 400ms var(--dai-ease-enter) 2350ms both;
   }
 
-  .hero.run .f3 {
-    animation: dai-rise 400ms var(--dai-ease-enter) 2650ms both;
+  .float-card {
+    transition:
+      translate 220ms var(--dai-ease-enter),
+      scale 220ms var(--dai-ease-enter),
+      box-shadow 220ms ease;
+  }
+
+  .float-card:hover {
+    translate: 0 -4px;
+    scale: 1.015;
   }
 
   .hero.run .t1 {
@@ -1003,8 +1037,102 @@
 
   .tint {
     transition:
-      background-color 300ms ease-in-out,
-      color 300ms ease-in-out;
+      background-color 320ms ease-in-out,
+      color 320ms ease-in-out,
+      transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 320ms ease-out;
+  }
+
+  .queue-entered .demo-queue-row {
+    animation: dai-demo-enter 380ms var(--dai-ease-enter) both;
+  }
+
+  .queue-entered .demo-queue-row:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .queue-entered .demo-queue-row:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .queue-entered .demo-queue-row:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .demo-queue-row {
+    transition:
+      background-color 220ms ease,
+      transform 180ms var(--dai-ease-enter);
+  }
+
+  .demo-queue-row:hover {
+    background-color: #f4f7fe !important;
+  }
+
+  .demo-queue-changed {
+    animation: dai-log-a 1200ms ease-out;
+  }
+
+  .timeline-entered .demo-log-item {
+    animation: dai-demo-enter 340ms var(--dai-ease-enter) both;
+  }
+
+  .timeline-entered .demo-log-item:nth-child(2) {
+    animation-delay: 50ms;
+  }
+
+  .timeline-entered .demo-log-item:nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  .timeline-entered .demo-log-item:nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  .demo-log-item {
+    transition: background-color 180ms ease;
+    border-radius: 6px;
+  }
+
+  .demo-log-item:hover {
+    background-color: #f6f8fd;
+  }
+
+  .pipe-in .pipe-draw {
+    stroke-dasharray: 1 1;
+    animation: dai-draw 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .pipe-in .pipe-flow {
+    opacity: 0.7;
+    animation: dai-tree-flow 1.4s linear infinite;
+  }
+
+  .tree-live .treewrap {
+    animation: dai-grid-drift 26s linear infinite;
+  }
+
+  .tree-entered .node {
+    animation: dai-node-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .node:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 20px 30px -14px rgba(47, 73, 209, 0.45) !important;
+  }
+
+  .node[data-active="true"] {
+    transform: translateY(-2px) scale(1.02);
+  }
+
+  .tree-live .node[data-active="true"] {
+    animation:
+      dai-node-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+      dai-node-beacon 2.4s ease-in-out infinite;
+  }
+
+  .tree-live .tree-flow-active {
+    animation: dai-tree-flow 1.2s linear infinite;
   }
 
   .route-live {
@@ -1021,11 +1149,15 @@
   }
 
   .log-a > li:first-of-type {
-    animation: dai-log-a 1200ms ease-out;
+    animation:
+      dai-log-slide-a 340ms cubic-bezier(0.16, 1, 0.3, 1) both,
+      dai-log-a 1200ms ease-out;
   }
 
   .log-b > li:first-of-type {
-    animation: dai-log-b 1200ms ease-out;
+    animation:
+      dai-log-slide-b 340ms cubic-bezier(0.16, 1, 0.3, 1) both,
+      dai-log-b 1200ms ease-out;
   }
 
   .cz-SUBMITTED,
@@ -1048,6 +1180,58 @@
   .seal {
     animation: dai-seal 500ms var(--dai-ease-arrive) both;
     transform-origin: center;
+  }
+
+  .demo-step-current {
+    animation: dai-dot-ping-blue 2.1s ease-out infinite;
+  }
+
+  .tour-dot {
+    animation: dai-dot-ping-green 1.8s ease-out infinite;
+  }
+
+  .tour-progress-bar {
+    animation: dai-grow linear forwards;
+  }
+
+  .analysis-stagger > * {
+    animation: dai-demo-enter 280ms var(--dai-ease-enter) both;
+  }
+
+  .analysis-stagger > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .analysis-stagger > *:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .analysis-stagger > *:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .analysis-stagger > *:nth-child(5) {
+    animation-delay: 240ms;
+  }
+
+  .analysis-stagger button {
+    transition:
+      background-color 200ms ease,
+      color 200ms ease,
+      border-color 200ms ease,
+      transform 120ms var(--dai-ease-enter);
+  }
+
+  .side-route-draw {
+    animation: dai-draw 650ms var(--dai-ease-move) both;
+  }
+
+  .side-route-flow {
+    animation: dai-route-flow 1.4s linear infinite;
+  }
+
+  .demo-side-ripple {
+    animation: dai-ripple 1.8s var(--dai-ease-enter) infinite;
   }
 
   .advc .cf {
@@ -1612,5 +1796,128 @@
   }
   50% {
     box-shadow: 0 0 0 5px rgba(232, 163, 61, 0.28);
+  }
+}
+
+@keyframes dai-cordon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dai-route-flow {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dai-float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes dai-prio-arc {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0.19;
+  }
+}
+
+@keyframes dai-dot-ping-crit {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(180, 35, 24, 0.45);
+  }
+  65% {
+    box-shadow: 0 0 0 6px rgba(180, 35, 24, 0);
+  }
+}
+
+@keyframes dai-dot-ping-blue {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px #c5ceff,
+      0 14px 22px -8px rgba(47, 73, 209, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(197, 206, 255, 0.45),
+      0 14px 22px -8px rgba(47, 73, 209, 0.65);
+  }
+}
+
+@keyframes dai-dot-ping-green {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(134, 239, 172, 0.55);
+  }
+  65% {
+    box-shadow: 0 0 0 6px rgba(134, 239, 172, 0);
+  }
+}
+
+@keyframes dai-log-slide-a {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-log-slide-b {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-tree-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dai-node-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dai-node-beacon {
+  0%,
+  100% {
+    box-shadow: 0 16px 24px -14px rgba(47, 73, 209, 0.5), 0 0 0 0 rgba(47, 73, 209, 0.28);
+  }
+  50% {
+    box-shadow: 0 18px 28px -12px rgba(47, 73, 209, 0.65), 0 0 0 6px rgba(47, 73, 209, 0);
   }
 }

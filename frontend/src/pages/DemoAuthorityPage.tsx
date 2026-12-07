@@ -208,7 +208,19 @@ export function DemoAuthorityPage() {
             gap: 24,
           }}
         >
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+          <GuideCard
+            step={state.step}
+            reached={state.reached}
+            status={state.status}
+            autoPlaying={autoPlay}
+            autoDurationMs={
+              autoConfig?.delayMs ?? (state.status === "ANALYZING" && autoPlay ? 1100 : 0)
+            }
+            reducedMotion={prefersReducedMotion}
+            onToggleAutoPlay={() => setAutoPlay((prev) => !prev)}
+          />
+
+          <div className="demo-workbench">
             <StepRail
               step={state.step}
               reached={state.reached}
@@ -219,50 +231,29 @@ export function DemoAuthorityPage() {
               }}
             />
 
-            <div
-              style={{
-                flex: "999 1 700px",
-                minWidth: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: 20,
-              }}
-            >
-              <GuideCard
-                step={state.step}
-                reached={state.reached}
-                status={state.status}
-                autoPlaying={autoPlay}
-                autoDurationMs={autoConfig?.delayMs ?? (state.status === "ANALYZING" && autoPlay ? 1100 : 0)}
-                reducedMotion={prefersReducedMotion}
-                onToggleAutoPlay={() => setAutoPlay((prev) => !prev)}
-              />
-
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-                <section
-                  aria-label="Working panel"
-                  onPointerDownCapture={() => {
-                    if (autoPlay) {
-                      setAutoPlay(false);
-                    }
-                  }}
-                  onClickCapture={() => {
-                    if (autoPlay) {
-                      setAutoPlay(false);
-                    }
-                  }}
-                  style={{
-                    flex: "999 1 440px",
-                    minWidth: 0,
-                    background: "#FFFFFF",
-                    border: "1px solid #DCE2EE",
-                    borderRadius: 20,
-                    padding: "clamp(18px, 3vw, 28px)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 20,
-                  }}
-                >
+            <div className="demo-center">
+              <section
+                aria-label="Working panel"
+                onPointerDownCapture={() => {
+                  if (autoPlay) {
+                    setAutoPlay(false);
+                  }
+                }}
+                onClickCapture={() => {
+                  if (autoPlay) {
+                    setAutoPlay(false);
+                  }
+                }}
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #DCE2EE",
+                  borderRadius: 20,
+                  padding: "clamp(18px, 3vw, 28px)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 20,
+                }}
+              >
                   {isLockedNotice && (
                     <div
                       style={{
@@ -370,17 +361,15 @@ export function DemoAuthorityPage() {
                       </button>
                     )}
                   </div>
-                </section>
+              </section>
 
-                <SideBoard state={state} plan={plan} />
-              </div>
+              <Timeline log={state.log} />
             </div>
+
+            <SideBoard state={state} plan={plan} />
           </div>
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-            <IncidentQueue incidents={incidents} />
-            <Timeline log={state.log} />
-          </div>
+          <IncidentQueue incidents={incidents} />
         </div>
 
         <div

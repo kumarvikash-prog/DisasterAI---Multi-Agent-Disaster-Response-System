@@ -41,7 +41,7 @@ export function IncidentQueue({ incidents }: { incidents: DemoQueueIncident[] })
       ref={sectionRef}
       className={`queue${entered ? " queue-entered" : ""}`}
       style={{
-        flex: "1 1 560px",
+        width: "100%",
         minWidth: 0,
         background: "#FFFFFF",
         border: "1px solid #DCE2EE",

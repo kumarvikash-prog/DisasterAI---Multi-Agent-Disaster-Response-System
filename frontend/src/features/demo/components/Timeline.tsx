@@ -30,7 +30,6 @@ export function Timeline({ log }: { log: LogEntry[] }) {
       ref={sectionRef}
       className={entered ? "timeline-entered" : undefined}
       style={{
-        flex: "1 1 420px",
         minWidth: 0,
         background: "#FFFFFF",
         border: "1px solid #DCE2EE",

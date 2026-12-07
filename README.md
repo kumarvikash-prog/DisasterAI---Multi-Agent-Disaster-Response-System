@@ -1,319 +1,418 @@
-# DisasterAI — Multi-Agent Disaster Response System
+# DisasterAI
 
-> Citizens report emergencies; an AI pipeline structures and prioritises them; a single authority reviews, edits, and approves a dispatch of seeded response units; the citizen sees status.
+**AI-assisted emergency response coordination platform — built on a strict human-in-the-loop architecture.**
 
----
-
-## What is DisasterAI?
-
-DisasterAI is a production-grade, deployable-from-day-one modular monolith for rapid disaster response coordination:
-- **Citizens** submit emergency reports (flood, fire, earthquake, building collapse, etc.) with GPS or manual coordinates.
-- An **LLM-powered analysis pipeline** (LangGraph + Gemini) extracts hazards, urgency, people affected, and initial triage recommendations.
-- A **human authority** reviews advisory AI proposals, optionally overrides triage metrics, checks resource fleet capacity, and authorizes unit dispatches.
-- Seeded **response units** (ambulances, fire rescue trucks, rescue teams, medical teams) are assigned via deterministic nearest-unit allocation with concurrency safety.
-- **Citizens track progress in real time** through empathetic, plain-English status updates without technical jargon or internal triage numbers.
+> **AI advises. Authorities decide.**  
+> Every automated hazard classification, priority score, and dispatch plan is strictly advisory. No response unit is ever committed or dispatched without explicit human authority approval, backed by database row-level locks and an append-only audit trail.
 
 ---
 
-## Architecture at a Glance
+## Table of Contents
 
+- [Overview & Key Capabilities](#overview--key-capabilities)
+- [Routes & Application Surface](#routes--application-surface)
+- [Architecture & Backend Flowcharts](#architecture--backend-flowcharts)
+  - [1. System & Deployment Architecture](#1-system--deployment-architecture)
+  - [2. Backend Modular-Monolith Layer & Request Flow](#2-backend-modular-monolith-layer--request-flow)
+  - [3. LangGraph AI Triage Pipeline](#3-langgraph-ai-triage-pipeline)
+  - [4. Incident Lifecycle State Machine](#4-incident-lifecycle-state-machine)
+- [Priority Scoring & Deterministic Allocation](#priority-scoring--deterministic-allocation)
+- [Backend API Surface](#backend-api-surface)
+- [Tech Stack](#tech-stack)
+- [Architectural Invariants & Safety Guarantees](#architectural-invariants--safety-guarantees)
+- [Repository Structure](#repository-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [1. Environment Setup](#1-environment-setup)
+  - [2. Database Migrations & Seed Data](#2-database-migrations--seed-data)
+  - [3. Run Locally](#3-run-locally)
+- [Testing, Linting & Verification](#testing-linting--verification)
+- [Deployment (Render Single Web Service)](#deployment-render-single-web-service)
+- [Architecture Decision Records](#architecture-decision-records)
+- [Future Prospects & Roadmap](#future-prospects--roadmap)
+
+---
+
+## Overview & Key Capabilities
+
+DisasterAI coordinates emergency incident intake, AI-assisted triage, deterministic resource allocation, and authority dispatch across four integrated experiences:
+
+- **Public Landing Experience (`/`)**: Explains the platform end-to-end with an interactive **Priority Scoring Simulator** (live recalculation of hazard, people affected, urgency, and risk flags), a deterministic **Allocation Planner** preview, an **8-step Incident Lifecycle Stepper** synchronized with an architectural **Advisor Diagram**, and core operational **Safeguards**.
+- **Interactive Authority Demo (`/demo/authority`)**: A full client-only command simulation running in-browser over synthetic data (`DEMO_ENABLED`) with zero `/api` network requests—allowing visitors to inspect queues, approve/reject dispatches, override priority, and resolve incidents safely.
+- **Citizen Portal (`/citizen`)**: Authenticated emergency report submission with idempotency keys, geolocation capture, and adaptive status polling (`Submitted` → `Analyzing` → `Pending Review` → `Dispatched` → `Resolved`).
+- **Authority Command Center (`/authority`)**: Role-protected operational workspace featuring a ranked incident queue, AI triage summaries, deterministic dispatch recommendations, Leaflet geospatial map overlays, fleet/unit inventory (`/authority/resources`), hospital bed capacity tracking (`/authority/hospitals`), and append-only audit timelines.
+
+---
+
+## Routes & Application Surface
+
+| Surface | Route | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Landing Page** | `/` | Public | Product overview, live priority/allocation sandboxes, 8-step lifecycle walkthrough |
+| **Authority Demo** | `/demo/authority` | Public | Client-only interactive command center over synthetic incidents (zero backend calls) |
+| **System Status** | `/status` | Public | Live API & database health check view |
+| **Authentication** | `/login`, `/register` | Public | JWT HTTP-only cookie login and citizen registration |
+| **Citizen Portal** | `/citizen` | Citizen | Submit emergency reports and track live status updates |
+| **Command Overview** | `/authority` | Authority | Operational KPIs, incident queue, and geospatial overview |
+| **Incident Queue** | `/authority/incidents` | Authority | Triage details, AI rationale, priority override, approve / reject / resolve actions |
+| **Response Units** | `/authority/resources` | Authority | Manage ambulance, fire, and rescue unit availability and coordinates |
+| **Hospitals** | `/authority/hospitals` | Authority | Track hospital emergency bed capacity, ICU availability, and status |
+
+---
+
+## Architecture & Backend Flowcharts
+
+DisasterAI is structured as a **modular monolith** with strict architectural boundaries enforced by `import-linter` contracts. Business logic, AI advisory orchestration, and database persistence never leak across layer boundaries.
+
+### 1. System & Deployment Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Browser (React 19 SPA)"]
+        Public["Public Surface (/ & /demo/authority)"]
+        Citizen["Citizen Portal (/citizen)"]
+        Authority["Authority Command (/authority)"]
+    end
+
+    subgraph Backend["FastAPI Modular Monolith (Single Web Service)"]
+        Middleware["RequestContextMiddleware (Request ID, 100 KiB limit, CSRF)"]
+        API["REST API (/api/v1/*)"]
+        Workflow["Workflow Orchestration"]
+        Triage["Pure Triage Engine (triage/)"]
+        AI["Advisory AI Pipeline (ai/)"]
+        Repo["Repositories (SQLAlchemy 2.x)"]
+    end
+
+    subgraph External["Data & External Services"]
+        PG["PostgreSQL 16 (Neon)"]
+        Gemini["Google Gemini API (Advisory LLM)"]
+    end
+
+    Public -.->|"Static SPA assets"| Backend
+    Citizen -->|"HTTPS + JWT Cookie + X-Requested-With"| Middleware
+    Authority -->|"HTTPS + JWT Cookie + X-Requested-With"| Middleware
+    Middleware --> API
+    API --> Workflow
+    Workflow --> Triage
+    Workflow --> AI
+    Workflow --> Repo
+    AI -->|"Structured extraction"| Gemini
+    Repo -->|"Sync psycopg 3"| PG
 ```
-Browser (Citizen / Authority)
-   │ HTTPS
-   ▼
-ONE Render Web Service
-   │
-   ├── FastAPI Application: /api/v1/*
-   │   ├── Routers ──► Services / Workflows ──► Repositories ──► Database
-   │   ├── AI Pipeline (LangGraph + Gemini) [Advisory Only]
-   │   └── Pure Deterministic Triage (Haversine Allocation)
-   │
-   ├── React SPA Production Build: frontend/dist (Served statically)
-   │
-   ├── Neon PostgreSQL 16 (Pooled TLS connection via single DATABASE_URL)
-   │
-   └── Gemini API (Structured extraction & triage proposal)
+
+### 2. Backend Modular-Monolith Layer & Request Flow
+
+Every backend request follows a strict one-way dependency path: **Router → Workflow / Service → Repository → Database**. Routers never touch SQLAlchemy sessions or ORM models, `triage/` remains pure Python with zero I/O, and `ai/` never accesses repositories or database models directly.
+
+```mermaid
+flowchart TD
+    Req["Incoming HTTP Request (/api/v1/*)"] --> MW["RequestContextMiddleware"]
+    MW -->|"1. Assign X-Request-ID & log timing"| BodyCheck["2. Enforce 100 KiB payload cap"]
+    BodyCheck -->|"3. Non-GET mutation"| CSRF["Verify X-Requested-With: fetch"]
+    CSRF --> Router["Feature Router (auth, reports, incidents, resources, hospitals, health)"]
+
+    Router -->|"Pydantic v2 validation & Role Guard"| WF["Workflow Layer (app/modules/workflow/)"]
+
+    subgraph Workflows["Cross-Module Workflows"]
+        WSubmit["submit_report.py (Idempotent intake)"]
+        WAnalyze["run_analysis.py (AI + triage recompute)"]
+        WRecompute["recompute_plan.py (Priority + allocation refresh)"]
+        WApprove["approve.py (FOR UPDATE lock + dispatch)"]
+        WReject["reject.py (Human rejection + reason)"]
+        WResolve["resolve.py (Release units + close)"]
+        WSweep["sweep.py (Stale ANALYZING recovery)"]
+    end
+
+    WF --> Workflows
+
+    Workflows -->|"Plain data in / out"| TriageMod["triage/ (Pure Python: priority, geo, allocation, rules)"]
+    Workflows -->|"Plain data in / out"| AIMod["ai/ (LangGraph + Gemini + Circuit Breaker)"]
+    Workflows -->|"Transactional persistence"| Repos["Repositories (incidents, resources, hospitals, audit, users)"]
+
+    Repos --> DB[("PostgreSQL 16 (Neon)\nRow Locks + Partial Unique Index\nAppend-Only audit_logs")]
 ```
 
-### Local vs. Production Routing
+### 3. LangGraph AI Triage Pipeline
 
-- **Local Development:** Browser (`http://localhost:5173`) ──► Vite dev server ──► `/api` proxy ──► FastAPI (`http://localhost:8000`)
-- **Production:** Browser ──► ONE Render Web Service (FastAPI serves compiled React assets from `frontend/dist` and API endpoints at `/api/v1/*`)
+The AI pipeline (`backend/app/modules/ai/graph.py`) runs a 3-node LangGraph workflow. Only the first node invokes the LLM; priority scoring and unit/hospital allocation are executed by deterministic pure-Python functions. If the LLM fails, times out, violates schema validation, or trips the circuit breaker (`ai/limiter.py`), the incident safely falls back to `needs_manual_review = True` and moves to `PENDING_REVIEW` so human operators are never blocked.
 
-| Layer | Technology | Key Capabilities |
-|---|---|---|
-| **Frontend** | React 19 + TypeScript, Vite, Tailwind CSS, TanStack Query, React Hook Form + Zod | Real-time adaptive polling, glassmorphic UI, responsive layouts, WCAG AA accessibility, root error boundary |
-| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2.x (sync), psycopg 3, Alembic, Pydantic v2 | Layered modular monolith, database transactions with row-level locks, HttpOnly JWT cookies |
-| **AI Engine** | LangGraph, LangChain, `langchain-google-genai` (Gemini) | Structured schema extraction, advisory risk flags, retry/fallback mechanisms |
-| **Triage Logic** | Pure Python 3.12 (Standard Library + Haversine) | Deterministic scoring, nearest-unit allocation, hospital bed selection, strictly independent of I/O |
-| **Database** | PostgreSQL 16 (Neon cloud) | Relational integrity, check constraints, indexed coordinates, append-only timeline logs |
-| **Hosting** | Render (Single Web Service) | Zero-downtime unified deployment of FastAPI API and React SPA |
+```mermaid
+flowchart LR
+    Start(["START: Raw Citizen Report"]) --> Analysis["Analysis Agent (Gemini LLM + Pydantic Schema)"]
 
----
+    Analysis -->|"Valid structured hazard, urgency, casualties, risk flags"| Priority["Priority Agent (Pure triage/priority.py)"]
+    Analysis -->|"Timeout / API error / Schema mismatch / Circuit Breaker Open"| Fallback["Manual Review Fallback (needs_manual_review = true)"]
 
-## Phase 1 Milestones & Implementation Status
+    Priority -->|"Score 0-100 & Severity Tier"| Alloc["Allocation Agent (Pure triage/allocation.py)"]
+    Alloc -->|"Nearest available units + nearest hospital with free beds"| Pending(["END: Incident -> PENDING_REVIEW"])
+    Fallback --> Pending
+```
 
-Phase 1 establishes a complete, robust, human-in-the-loop emergency response coordination platform:
+### 4. Incident Lifecycle State Machine
 
-| Milestone | Scope & Delivered Features | Status |
-|---|---|---|
-| **M1.1** | Repository skeleton, Dockerless workflow, Render deployment, Neon DB connection, offline CI test runner. | Completed |
-| **M1.2** | Authentication & RBAC, HttpOnly JWT cookie lifecycle, `CITIZEN` and `AUTHORITY` guards, rate limiting. | Completed |
-| **M1.3** | Citizen report ingestion, GPS geolocation & coordinate entry, duplicate mitigation, 20s polling. | Completed |
-| **M1.4** | Advisory AI triage engine (LangGraph + Gemini), structured hazard extraction, authority review endpoints. | Completed |
-| **M1.5** | Deterministic nearest-unit allocation, nearest emergency hospital selection, authority triage overrides. | Completed |
-| **M1.6** | Full incident state machine (`PENDING_REVIEW` ──► `DISPATCHED` ──► `RESOLVED` / `REJECTED`), unit concurrency locking (`FOR UPDATE`), optimistic locking (`expected_version`), and audit timeline logging. | Completed |
-| **M1.7** | **Authority Dashboard, Citizen Polish, UX Reliability, Accessibility & Responsive Polish** (detailed below). | Completed |
-
----
-
-## Milestone M1.7 Implementation Summary
-
-Milestone M1.7 was implemented in two coordinated parts to make DisasterAI complete, reliable, accessible, and production-ready:
-
-### Part 1: Authority Command Dashboard & Incident Queue
-- **Live Command Counters (`GET /api/v1/incidents/stats`)**:
-  - Four operational metric cards: **Active** (`PENDING_REVIEW` + `DISPATCHED`), **Critical** (effective priority `CRITICAL`), **Dispatched**, and **Resolved**.
-  - Grouping queries run directly on indexed database columns for sub-millisecond aggregation.
-- **Resource Fleet Overview & Shortage Tracking**:
-  - Live demand aggregation calculating required units from all pending incidents (`needed`).
-  - Automatic deficit detection (`needed > available`) highlighting constrained resources with crimson alerts and shortage badges (e.g. `Shortage (-2)`).
-  - Header warning banner (`⚠️ Resource Shortage Detected`) appears when any category is depleted.
-- **Incident Queue Enhancements**:
-  - **URL Parameter Filter Persistence**: Filter tabs (`ALL`, `ANALYZING`, `PENDING_REVIEW`, `SUBMITTED`, `MANUAL_REVIEW`), priority, hazard, and pagination page (`page`) persist in the URL query string across browser refreshes and direct links.
-  - **Server-Side Pagination**: 50 items per page with responsive previous/next navigation.
-  - **Adaptive Polling**: Base 8-second polling frequency that accelerates to 3-second polling when an incident is undergoing active AI analysis (`ANALYZING`).
-  - **Tab Visibility Awareness**: Pauses background polling timers when the tab is hidden (`document.hidden === true`) and triggers an immediate refresh upon return.
-  - **Visual Feedback**: Real-time `last updated` timestamp indicator and smooth 5-second fade animations (`newRowHighlight`) for newly received incidents.
-
-### Part 2: Citizen Dashboard Polish, Global UX Reliability & Accessibility
-- **Empathetic Citizen Status Experience**:
-  - Plain-English guidance banners on `ReportDetail.tsx` explaining the incident stage (*Under Review*, *Dispatched*, *Resolved*, *Not Confirmed* with clean authority reasons).
-  - Strict data segregation: zero exposure of internal AI triage confidence, raw priority scores (0-100), or operational allocation details.
-  - Reassuring empty states with direct call-to-action buttons (`🚨 Report an Emergency`).
-  - Text contrast optimized to meet WCAG AA standards (`#f8fafc` headings on dark gradients).
-- **Global Error Boundary (`ErrorBoundary.tsx`)**:
-  - Root React error boundary preventing blank screen crashes.
-  - Presents a professional fallback screen with **Reload Page** and **Return to Home** recovery options while suppressing technical stack traces from users.
-- **Network Status & Offline Experience (`NetworkStatusBanner.tsx`)**:
-  - Non-blocking top notification alerting when `navigator.onLine` is false.
-  - User dismissible; automatically clears upon reconnection and resumes TanStack Query refetching without unmounting or destroying existing page data.
-- **Cold-Start "Waking the Server" Notification**:
-  - Detects slow initial responses (> 3.5s) and automatic 2-second retry for 502/503/504 Bad Gateway responses typical of free-tier cloud host wake-ups.
-  - Displays a calming status notice: *"⏳ Waking the server… this may take up to 60 seconds on cold start."*
-- **Accessibility Pass (WCAG AA Compliance)**:
-  - **Modal Focus Management**: Focus trapped via `Tab`/`Shift+Tab` inside `IncidentDetailModal.tsx` and confirmation dialogs; initial focus set on open; focus automatically restored to the triggering button on unmount; full `Escape` key dismissal support.
-  - **Accessible Controls**: Explicit `<label>` associations and descriptive `aria-label` tags for form controls and search inputs.
-  - **Color Independence**: Status badges and shortage indicators combine distinct color tokens with explicit text labels and semantic icons (⚡, 🚨, 🚒, ✅, 🛡️, ℹ️).
-- **Responsive UI Polish**:
-  - Single-column vertical reflow for action bars, search tools, and metadata grids on mobile screens (`max-width: 640px`).
-  - Full viewport compatibility verified from 1920px desktop down to 375px mobile with zero horizontal scrolling.
-- **Background Polling Session Expiry**:
-  - When an API request encounters a 401 during polling and token refresh fails, `client.ts` dispatches `"auth:session-expired"`.
-  - `AuthContext.tsx` transitions to `unauthenticated` and redirects to `/login`, preserving both `location.pathname` and `location.search` in `state.from` for seamless post-login restoration.
-- **Opportunistic AI Sweep**:
-  - Verified background stale-incident recovery in `authority_router.py` throttled to at most once per 60 seconds via FastAPI background tasks without blocking normal incident listing.
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED: Citizen submits report (idempotency enforced)
+    SUBMITTED --> ANALYZING: run_analysis starts
+    ANALYZING --> PENDING_REVIEW: AI triage + deterministic plan ready
+    ANALYZING --> PENDING_REVIEW: AI failure / timeout or stale sweep fallback
+    PENDING_REVIEW --> DISPATCHED: Authority approves (FOR UPDATE unit lock + expected_version)
+    PENDING_REVIEW --> REJECTED: Authority rejects with recorded reason
+    DISPATCHED --> RESOLVED: Authority resolves incident & releases assigned units
+    REJECTED --> [*]
+    RESOLVED --> [*]
+```
 
 ---
 
-## Core User Flows
+## Priority Scoring & Deterministic Allocation
 
-### 1. Citizen Flow
-1. **Submit**: Citizen signs in, opens the reporting form, and enters emergency details with GPS or manual coordinates.
-2. **Review**: The submission immediately generates an incident code (`INC-XXXXXX`) and enters `ANALYZING` / `PENDING_REVIEW`.
-3. **Track**: Citizen views the incident detail card showing plain-language guidance (*"Your report is under review by emergency response authorities"*).
-4. **Update**: Once dispatched, the citizen sees response units en route (*Ambulances*, *Fire Rescue Units*) and receives real-time resolution updates.
+1. **Transparent Priority Formula (`triage/priority.py`)**:
+   - **35%** Hazard severity weight
+   - **30%** People affected
+   - **25%** Urgency level (`low`, `medium`, `high`, `critical`)
+   - **10%** Additional risk flags
+   - **Severity Bands**: `>= 75` **Critical** · `>= 50` **High** · `>= 25` **Medium** · `< 25` **Low**
+   - Authorities can override the computed priority with a mandatory recorded reason.
 
-### 2. Authority Command Flow
-1. **Command Center**: Authority monitors live operational counts (Active, Critical, Dispatched, Resolved) and fleet availability vs. pending demand.
-2. **Shortage Alerts**: If pending demand exceeds fleet availability, warning badges immediately highlight the deficit.
-3. **Queue Triage**: Authority filters incidents by status tab, priority, or hazard with URL query persistence.
-4. **Human Review**: Authority reviews advisory AI proposals, edits required resources or priority overrides with justification, and confirms dispatch.
-5. **Dispatch & Resolution**: Concurrency-safe database locking assigns specific response units with distance and ETA metrics. Later, the authority marks the incident resolved with completion notes.
+2. **Deterministic Allocation (`triage/allocation.py` & `triage/geo.py`)**:
+   - Computes straight-line **haversine** distance and estimated travel time (ETA) from the incident to all available response units and hospitals with free emergency beds.
+   - Breaks equal-distance ties deterministically by unit call sign so identical inputs always yield identical plans.
+   - **No premature reservation**: Recommendations while `PENDING_REVIEW` do not lock resources. Availability is re-verified and locked atomically inside the `approve` transaction at the exact moment of human approval.
+
+---
+
+## Backend API Surface
+
+All API routes are mounted under `/api/v1` via `backend/app/modules/__init__.py`:
+
+| Prefix | Module | Responsibilities |
+| :--- | :--- | :--- |
+| `/api/v1/health` | `health` | Liveness and database readiness checks (used by `/status` and Render health probes) |
+| `/api/v1/auth` | `auth` | Login, registration, logout, and current-session user profile via HTTP-only JWT cookies |
+| `/api/v1/reports` | `reports` | Citizen report submission (`Idempotency-Key` support) and citizen-scoped report tracking |
+| `/api/v1/incidents` | `incidents` | Authority incident queue, detail + audit timeline, priority override, AI re-analysis, approve, reject, resolve |
+| `/api/v1/resources` | `resources` | Response unit fleet listing, status updates, and unit management |
+| `/api/v1/hospitals` | `hospitals` | Hospital capacity listing, free/ICU bed updates, and hospital management |
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2.x (sync), psycopg 3, Alembic, Pydantic v2, Uvicorn |
+| **AI & Triage** | LangGraph, `langchain-google-genai` (Gemini), pure-Python deterministic `triage/` module |
+| **Database** | PostgreSQL 16 (Neon Cloud) |
+| **Frontend** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, TanStack Query 5, React Router 7, React Hook Form + Zod, Leaflet 1.9, self-hosted IBM Plex Sans & Mono (`@fontsource`) |
+| **Testing & Quality** | `pytest`, `ruff`, `mypy` (strict on `core`, `shared`, `triage`), `import-linter`, `vitest`, Testing Library, `@playwright/test`, `@axe-core/playwright`, ESLint, `openapi-typescript` |
+
+---
+
+## Architectural Invariants & Safety Guarantees
+
+- **Strict Layer Isolation (`import-linter`)**:
+  - `triage/` cannot import FastAPI, SQLAlchemy, AI, or repository modules.
+  - `ai/` cannot import repositories or ORM models.
+  - Routers cannot import repositories or ORM models directly.
+- **Concurrency-Safe Dispatch (`approve.py`)**:
+  - Uses PostgreSQL `SELECT ... FOR UPDATE` row locks on selected response units, optimistic concurrency (`expected_version` check on the incident), and a partial unique index preventing a unit from holding multiple active dispatches simultaneously.
+- **Idempotent Citizen Intake (`submit_report.py`)**:
+  - Duplicate submissions with the same `Idempotency-Key` safely return the original incident without spawning duplicate records or AI runs.
+- **Stale Incident Recovery (`sweep.py`)**:
+  - On backend startup (and sweep triggers), incidents stuck in `ANALYZING` beyond the timeout threshold are safely transitioned to `PENDING_REVIEW` for manual authority review.
+- **Security & Request Hardening (`core/middleware.py`)**:
+  - HTTP-only JWT cookies, `X-Requested-With: fetch` CSRF enforcement on state-changing requests, 100 KiB request body limit, `X-Request-ID` correlation, and security headers.
+- **Append-Only Audit Trail**:
+  - Every state transition, AI analysis result, priority override, approval, rejection, and resolution is recorded in `audit_logs` with actor, timestamp, and reason.
 
 ---
 
 ## Repository Structure
 
-```
-disasterai/
-├── backend/                  # FastAPI Application (Python 3.12)
+```text
+.
+├── backend/
+│   ├── alembic/                     # Database migrations
 │   ├── app/
-│   │   ├── core/             # Database lifecycle, security, error definitions, config
-│   │   ├── shared/           # Shared enums, pagination schemas, time helpers
-│   │   └── modules/          # Domain modules:
-│   │       ├── auth/         # JWT cookie management, password hashing, role guards
-│   │       ├── users/        # User accounts and roles (CITIZEN, AUTHORITY)
-│   │       ├── incidents/    # Incident lifecycle, repository, authority router, stats
-│   │       ├── reports/      # Citizen report ingestion, schemas, validation
-│   │       ├── resources/    # Response units (ambulances, fire trucks, rescue teams)
-│   │       ├── hospitals/    # Hospital capacity and emergency bed tracking
-│   │       ├── triage/       # Pure deterministic priority scoring & nearest-unit allocation
-│   │       ├── ai/           # LangGraph analysis pipeline & Gemini adapter
-│   │       ├── workflow/     # Cross-module use cases (submit, approve, reject, resolve, sweep)
-│   │       └── audit/        # Append-only timeline activity logging
-│   ├── alembic/              # Database migration revisions
-│   ├── scripts/              # Seed scripts (seed.py, create_authority.py)
-│   └── tests/                # Test suites (unit, integration, ai)
-├── frontend/                 # React 19 + TypeScript (Vite)
+│   │   ├── core/                    # Config, DB lifecycle, security, errors, middleware, logging
+│   │   ├── shared/                  # Shared base schemas and types
+│   │   └── modules/
+│   │       ├── auth/                # Cookie JWT auth & role guards
+│   │       ├── users/               # User models & repositories
+│   │       ├── reports/             # Citizen report schemas & endpoints
+│   │       ├── incidents/           # Incident lifecycle models, repos, authority endpoints
+│   │       ├── resources/           # Response unit inventory & endpoints
+│   │       ├── hospitals/           # Hospital bed capacity & endpoints
+│   │       ├── triage/              # Pure deterministic priority, geo, & allocation engine
+│   │       ├── ai/                  # LangGraph pipeline, Gemini adapter, prompts, circuit breaker
+│   │       ├── workflow/            # Cross-module use cases (submit, analyze, approve, reject, resolve, sweep)
+│   │       ├── audit/               # Append-only audit log repository & helpers
+│   │       └── health/              # Health check endpoints
+│   ├── scripts/                     # seed.py, create_authority.py, reset_demo.py, check_invariants.py, llm_smoke.py
+│   ├── tests/                       # Offline unit/API tests + isolated integration/test_postgres_live.py
+│   └── pyproject.toml               # Ruff, Mypy, Pytest, and import-linter configuration
+├── frontend/
 │   └── src/
-│       ├── app/              # Router, global providers, App component
-│       ├── pages/            # Route components (LoginPage, CitizenHomePage, AuthorityHomePage)
-│       ├── features/         # Feature modules:
-│       │   ├── auth/         # AuthContext, RouteGuards, login schemas
-│       │   ├── citizen-reports/     # ReportList, ReportDetail, ReportForm, hooks
-│       │   ├── authority-incidents/ # AuthorityDashboard, IncidentQueue, IncidentDetailModal
-│       │   ├── resources/           # Fleet inventory, shortage types, API
-│       │   └── hospitals/           # Hospital capacity schemas, API
-│       ├── shared/           # Shared API client, ErrorBoundary, NetworkStatusBanner
-│       └── test/             # Vitest test files (51 automated tests)
-├── docs/                     # Architecture specs, data model, API conventions, ADRs, runbook
-└── personal_docs/            # Milestone implementation plans and completion reports
+│       ├── app/                     # Router, providers, PublicLayout, ErrorBoundary
+│       ├── features/
+│       │   ├── landing/             # Hero, IncidentRun, WorkflowStepper, PriorityCard, AllocationCard, AdvisorDiagram, Safeguards
+│       │   ├── demo/                # Client-only synthetic Authority Demo (/demo/authority)
+│       │   ├── auth/                # Login & registration pages
+│       │   ├── citizen-reports/     # Citizen report submission & live tracking
+│       │   ├── authority-navigation/# Authority shell & layout
+│       │   ├── authority-incidents/ # Queue, detail drawer, dispatch actions, audit timeline, Leaflet map
+│       │   ├── resources/           # Response unit management
+│       │   └── hospitals/           # Hospital capacity management
+│       └── shared/
+│           ├── api/                 # Fetch client (CSRF/cookies) & OpenAPI-generated schema.d.ts
+│           ├── components/          # BrandMark, MetricCounters, PriorityFactorBars, AuditTimelineList, ConfirmActionDialog
+│           └── domain/              # Pure TS priority & allocation engines mirroring backend triage/
+├── docs/
+│   ├── adr/                         # Architecture Decision Records (0001–0005)
+│   ├── architecture.md              # System & module boundary specification
+│   ├── data-model.md                # Relational schema reference
+│   ├── api-conventions.md           # Envelopes, errors, CSRF, pagination
+│   ├── runbook.md                   # Operational procedures
+│   └── onboarding.md                # Developer onboarding
+├── package.json                     # Root convenience scripts
+└── render.yaml                      # Single-service Render deployment blueprint
 ```
 
 ---
 
-## Local Prerequisites
+## Getting Started
 
-| Tool | Recommended Version |
-|---|---|
-| **Python** | `3.12.x` |
-| **Node.js** | `22+` (Current LTS) |
-| **npm** | `10+` |
-| **Database** | Neon PostgreSQL 16 (cloud instance) |
-| **Git** | Latest stable |
+### Prerequisites
 
----
+- **Python** 3.12+
+- **Node.js** 20+ & **npm**
+- **PostgreSQL 16** (e.g., [Neon](https://neon.tech) or local Postgres)
+- **Google Gemini API Key** (optional for offline tests; required for live AI analysis)
 
-## Quickstart Guide
+### 1. Environment Setup
 
-### 1. Backend Setup
+Create `backend/.env` with your database and security settings:
+
+```env
+DATABASE_URL=postgresql+psycopg://user:password@host/dbname?sslmode=require
+JWT_SECRET_KEY=replace-with-a-strong-random-secret
+GEMINI_API_KEY=your-google-gemini-api-key
+```
+
+Install backend and frontend dependencies:
 
 ```bash
+# Backend
 cd backend
-python3.12 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 
-cp .env.example .env
-# Configure DATABASE_URL (Neon PostgreSQL), JWT_SECRET, and GEMINI_API_KEY in .env
-
-# Run database migrations
-alembic upgrade head
-
-# Seed initial response units and test users
-python scripts/seed.py
-
-# Start FastAPI server
-uvicorn app.main:app --reload --port 8000
-# Or from the root directory:
-npm run dev:api
+# Frontend
+cd ../frontend
+npm install
 ```
 
-Health check endpoint: `GET http://localhost:8000/api/v1/health`
+### 2. Database Migrations & Seed Data
 
-### 2. Frontend Setup
+From the repository root (or inside `backend/`):
 
 ```bash
-cd frontend
-npm install
-cp .env.example .env
+# Apply Alembic migrations
+npm run migrate
 
-# Start Vite development server
-npm run dev
-# Or from the root directory:
+# Seed demo units, hospitals, and sample accounts
+npm run seed
+
+# Optionally create an authority operator account directly
+cd backend && .venv/bin/python scripts/create_authority.py
+```
+
+### 3. Run Locally
+
+Start the FastAPI backend and Vite frontend in separate terminals from the project root:
+
+```bash
+# Terminal 1 — FastAPI API (http://localhost:8000)
+npm run dev:api
+
+# Terminal 2 — Vite Dev Server (http://localhost:5173)
 npm run dev:web
 ```
 
-The frontend runs at `http://localhost:5173` and automatically proxies `/api` calls to `http://localhost:8000`.
-
----
-
-## Testing & Quality Assurance
-
-DisasterAI maintains strict testing discipline with offline-first guarantees:
+If you change backend Pydantic schemas and want to regenerate TypeScript API types:
 
 ```bash
-# Run backend tests (244 offline tests passing)
-npm run test:api
-# Or inside backend/:
-.venv/bin/pytest tests/ -q
-
-# Run frontend tests (51 Vitest tests passing across 12 files)
-npm run test:web
-# Or inside frontend/:
-npm run test
-
-# Run frontend production build & type checking
-cd frontend && npm run build
+npm run gen:api
 ```
 
-### Current Verification Metrics:
-- **Backend Tests:** **244 passed**, 15 deselected (isolated live integration tests), 0 failures in ~7.4s.
-- **Frontend Tests:** **51 passed**, 0 failures across 12 test files in ~2.2s.
-- **Production Build:** `tsc -b && vite build` completes cleanly with exit code `0`.
-
 ---
 
-## Linting & Code Standards
+## Testing, Linting & Verification
+
+The default backend test suite runs **100% offline** with zero live database or LLM dependency:
 
 ```bash
-# Run all format and lint checks from root
+# Backend offline unit & API tests
+npm run test:api
+
+# Frontend unit & component tests (Vitest)
+npm run test:web
+
+# Lint backend (Ruff check & format) + frontend (ESLint)
 npm run lint
 ```
 
-Or run individually:
+Additional targeted checks inside `backend/` and `frontend/`:
 
 ```bash
-# Python (Ruff + Mypy)
+# Backend strict type checking & architectural boundary enforcement
 cd backend
-.venv/bin/ruff check app/ && .venv/bin/ruff format --check app/
-.venv/bin/mypy app/
+.venv/bin/mypy app/core app/shared app/modules/triage
+.venv/bin/lint-imports
+.venv/bin/python scripts/check_invariants.py
 
-# TypeScript / React (ESLint + TypeScript Compiler)
-cd frontend
-npm run lint && npm run type-check
+# Isolated live PostgreSQL integration tests (requires DATABASE_URL)
+.venv/bin/python -m pytest tests/integration/test_postgres_live.py -m live_db
+
+# Frontend TypeScript check & production build
+cd ../frontend
+npm run type-check
+npm run build
 ```
 
 ---
 
-## Database Migrations
+## Deployment (Render Single Web Service)
 
-All schema changes are versioned and managed with Alembic:
+DisasterAI deploys as a single web service defined in `render.yaml` (see ADR `0005-single-render-web-service.md`):
 
-```bash
-# Apply pending migrations
-npm run migrate
-# Or: cd backend && .venv/bin/alembic upgrade head
-
-# Generate a new migration after updating SQLAlchemy models
-cd backend && .venv/bin/alembic revision --autogenerate -m "describe change"
-```
+1. Builds the React frontend (`frontend/dist`).
+2. Serves the compiled SPA directly from FastAPI (`mount_frontend` in `backend/app/main.py`) alongside `/api/v1/*`, eliminating cross-origin cookie issues (see ADR `0002-cookie-auth-via-render-rewrite.md`).
+3. Runs Alembic migrations before starting Uvicorn in production.
 
 ---
 
-## Production Deployment (Render)
+## Architecture Decision Records
 
-The application deploys as **ONE Render Web Service**. FastAPI serves the compiled React SPA build directly alongside the API endpoints.
+Key engineering trade-offs are documented in `docs/adr/`:
 
-### Render Configuration
-
-| Setting | Value |
-|---|---|
-| **Service Type** | Web Service |
-| **Root Directory** | Repository root (`.`) |
-| **Environment** | Python 3.12 |
-| **Build Command** | `npm ci --prefix frontend && npm run build --prefix frontend && pip install -r backend/requirements.txt && cd backend && alembic upgrade head` |
-| **Start Command** | `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` |
-| **Health Check Path** | `/api/v1/health` |
+- [`0001-modular-monolith-fastapi.md`](docs/adr/0001-modular-monolith-fastapi.md) — Why DisasterAI uses a modular monolith with `import-linter` boundaries instead of microservices.
+- [`0002-cookie-auth-via-render-rewrite.md`](docs/adr/0002-cookie-auth-via-render-rewrite.md) — HTTP-only cookie authentication and same-origin routing strategy.
+- [`0003-straight-line-distance-phase1.md`](docs/adr/0003-straight-line-distance-phase1.md) — Deterministic haversine distance & ETA model for initial release.
+- [`0004-llm-advisor-not-actor.md`](docs/adr/0004-llm-advisor-not-actor.md) — Enforcing the "AI advises, authorities decide" safety boundary.
+- [`0005-single-render-web-service.md`](docs/adr/0005-single-render-web-service.md) — Serving frontend static assets and API from a single Render web service.
 
 ---
 
-## Core Architectural Invariants
+## Future Prospects & Roadmap
 
-1. **The LLM is an advisor, never an actor.** AI proposals require human authority review and confirmation before any response units are dispatched.
-2. **Deterministic Triage Logic.** Scoring algorithms and distance calculations in `triage/` are pure Python (stdlib/haversine) and strictly independent of FastAPI, SQLAlchemy, or external I/O.
-3. **Strict Layered Monolith.** Enforced boundary flow: `Router` ──► `Workflow / Service` ──► `Repository` ──► `Database`. Routers never execute raw database queries or handle ORM instances directly.
-4. **Zero-Dependency Default Tests.** Default test suites run completely offline without live database or cloud service dependencies. Live tests are isolated behind explicit markers.
-5. **No Dangerous Fallbacks.** Missing credentials, database connection failures, or expired tokens result in clean, actionable errors rather than silent data corruption or unhandled exceptions.
+Planned evolutions to expand operational fidelity while preserving the strict human-in-the-loop and deterministic allocation core:
+
+- **Road-Network Routing & Traffic-Aware ETAs**: Upgrade `triage/geo.py` from straight-line haversine estimates to real road-network routing and live travel-time matrices (e.g., OSRM / Mapbox Directions) while preserving deterministic tie-breaking.
+- **Real-Time Streaming Updates (WebSockets / SSE)**: Replace adaptive polling in the Citizen Portal and Authority Command Center with WebSocket or Server-Sent Event channels for sub-second queue and dispatch status updates.
+- **Post-Dispatch Unit Reassignment**: Support releasing individual units, replacing en-route units, or attaching backup units to already-`DISPATCHED` incidents with full audit trail entries.
+- **Citizen Media & Evidence Uploads**: Allow citizens to attach photos or short clips to emergency reports with object-storage presigned uploads, malware/size validation, and multimodal AI triage enrichment.
+- **Guideline-Grounded RAG Advisor**: Augment the LangGraph analysis node with retrieval-augmented generation over verified municipal emergency SOPs and triage protocols, surfacing inline citations to authorities.
+- **Multi-Jurisdiction Coordination & PostGIS**: Partition incidents, response fleets, and hospitals across regional authorities/districts and migrate spatial queries to PostGIS indexes for high-volume metropolitan deployments.
